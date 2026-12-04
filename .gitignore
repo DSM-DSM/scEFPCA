@@ -1,0 +1,60 @@
+# 边界说明 -------------------------------------------------------------------
+# 本仓库发布三样东西：code/（源码）、results_data/（拟合对象、CV 结果、
+# 仿真汇总表）、output/（由 code/ 重生成的 18 张图 + 15 个逐图数据文件 +
+# 表 1-3）。output/ 整体随仓库发布，不排除任何文件，方便读者不跑代码
+# 也能核对论文里的每个数字与每张图。
+
+# Raw simulation output ------------------------------------------------------
+# The full campaign writes ~960 GiB of per-replicate checkpoints here. It is
+# never committed; the compact summary of the same runs lives in
+# results_data/simulation_slim/ and *is* committed.
+results_data/simulation_run/
+
+# Scratch directories left by smoke tests, examples and the verifier ---------
+smoke_out/
+smoke_*/
+tmp/
+scratch/
+
+# Python ---------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Virtual environments -------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+
+# Editors and IDEs -----------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating system -----------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# Logs and temporary files ---------------------------------------------------
+*.log
+*.tmp
+*.bak

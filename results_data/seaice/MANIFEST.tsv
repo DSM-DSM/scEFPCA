@@ -1,0 +1,21 @@
+# sEFPC real-data products (Arctic sea ice, NOAA/NSIDC G02202 v6)
+# data cube : code/data/seaice_list.npz  (304 x 448 x 310, 20,210 domain cells, md5 e8be6fc6df14e6a09247ba484e8c3360)
+# analysis window : 2001-01 .. 2026-10 (T = 310)
+# forecast split  : train 2001-01 .. 2025-10 (T = 298), predict 2025-11 .. 2026-10
+# penalty (lambda_s, lambda_t, lambda_pc) = (1, 10, 10000), 5-fold leave-location-out CV on the 310-month cube
+# VEM, max_iter=100, tol=0.005; analyze converged in 79 iterations, forecast in 62 (both converged=True)
+# regenerate the tables and figures from these files with code/eval/*.py and code/visualization/*.py
+# cross validation : code/run_cv_slice.py (27 grid x 5 folds, leave-location-out), results in cv/
+#
+path	bytes	md5	contents
+analyze/fit.npz	51104146	e99ce5c739281b68e06c2ab6a56547a7	analyze fit (T=310, 2001-01..2026-10): thetamu, thetanu, thetab, thetac, Theta, K, HJ, alphahat, gammahat (20,210 x 310)
+analyze/summary.npz	328956	de7c83d555f960128a8c0d34703fac3c	analyze summary: Phihat (20,210 x 2), Theta, K, HJ, iter, ice/water/overall training-set rates
+forecast/fit.npz	49163666	2cc8297cd6031947d420a787098d3201	forecast fit (T=298, 2001-01..2025-10): same keys as analyze; gammahat (20,210 x 298)
+forecast/forecast.npz	3882128	92732cda321ec5346d2b937f4dd7e74b	12-month forecast 2025-11..2026-10: alpha_fc (12 x 2), gamma_fc / prob (20,210 x 12), acc (12,), ice_recall, water_recall
+forecast/forecast_results.csv	207	9a245484c2ce03a383e8a736f73842d2	per-month ice/water identification accuracy, 2025-11..2026-10 (columns: month, accuracy); accuracy at 5 decimals
+forecast/summary.npz	328924	37c9fec56d9f5d53fe902a5e1ec4a334	forecast summary: Phihat (20,210 x 2), Theta, K, HJ, iter, ice/water/overall training-set rates
+cv/cv_results_slice.csv	14111	0034e0c056abaafd2b6311cd746a9400	CV fold-level results, 27 grid points x 5 folds on the v6 310-month cube (135 rows, task_id 0..134, one row per penalty combination x fold; n_cell_months=1253020 = 4,042 held-out cells x 310 months per fold; aggregated over the 5 folds the best combination is (1, 10, 10000) with 314,891 of 6,265,100 cell-months misclassified, see cv_ranking.txt)
+cv/cv_ranking.txt	2029	a1d43cd6d5a42c4a5008023ac3fc9232	aggregated 27-point ranking of the 310-month CV (rows 135, n_cell_months 6265100); best (1, 10, 10000) n_misclass=314,891 rate=0.05026113 rank=1, best_vs_2nd=266
+cv/cv_picked.txt	2186	321413532520af14cd210a41276ee81c	per-fold detail of the selected penalty (1, 10, 10000) plus two reference combinations from the same 135-fit 310-month run; winner folds 64,324 + 60,537 + 62,120 + 64,796 + 63,114 = 314,891
+cv/cv_summary_slice.csv	235	2884f8dbb33807821c1e60d4074d456a	running summary written by run_cv_slice.py after the last completed tile (3 grid points); the full 27-point ranking is cv_ranking.txt; best (1, 10, 10000) n_misclass=314,891 of 6,265,100, rate 0.05026113
+cv/cv_results_slice.meta.json	1119	ebacb1a1dd5e66de68f35dd61f4fec55	provenance of cv_results_slice.csv: T=310, cube md5 e8be6fc6df14e6a09247ba484e8c3360, shape 304x448x310, 20,210 cells, 5 folds, seed 1, grid mus/mut/pc, max_iter=100, tol=0.005, code md5. NOTE the tasks_done array lists 15 entries (0..14) not 135: the file is created once by whichever of the nine concurrent 15-task jobs wrote it first and is then left alone, so tasks_done is a start-up snapshot while task_count holds the full 135; the complete task set is the task_id column of cv_results_slice.csv (0..134 exactly once)

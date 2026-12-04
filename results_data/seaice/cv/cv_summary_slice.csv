@@ -1,0 +1,4 @@
+rank,lambmus,lambmut,lambpc,folds_done,k_fold_expected,n_misclass_total,n_cell_months,misclass_rate
+1,1,10,10000,5,5,314891,6265100,0.05026113
+2,100,10,10000,5,5,319263,6265100,0.05095896
+3,10000,10,10000,5,5,323740,6265100,0.05167356

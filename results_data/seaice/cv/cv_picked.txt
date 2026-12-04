@@ -1,0 +1,35 @@
+# cv_picked: per-fold detail for the selected penalty and two reference
+# combinations, all from the same 135-fit 310-month CV run.
+total rows: 135
+
+columns: task_id, lambmus, lambmut, lambpc, k_fold, n_train, n_test, n_misclass, n_cell_months, iter, diverged, wall_s, cpu_s, host, pid, utc
+
+=== lambda = (1.0, 10.0, 10000.0)  (5 folds) ===
+fold  n_train  n_test  iter    wall_s     cpu_s  s/iter cpu/iter n_misclass
+   1   16,168   4,042    84    12,553    12,520   149.4    149.0     64,324
+   2   16,168   4,042    86    13,057    13,035   151.8    151.6     60,537
+   3   16,168   4,042    89    12,689    12,656   142.6    142.2     62,120
+   4   16,168   4,042    79    12,480    12,464   158.0    157.8     64,796
+   5   16,168   4,042    87    12,679    12,651   145.7    145.4     63,114
+mean 85.0 iter   mean wall 12,692 s   mean cpu 12,665 s   cpu/iter 149.0 s
+range wall 12,480 .. 13,057 s   range iter 79 .. 89
+
+=== lambda = (1.0, 10.0, 1.0)  (5 folds) ===
+fold  n_train  n_test  iter    wall_s     cpu_s  s/iter cpu/iter n_misclass
+   1   16,168   4,042    81    12,162    12,157   150.2    150.1     64,450
+   2   16,168   4,042    81    11,517    11,512   142.2    142.1     60,538
+   3   16,168   4,042    85    11,824    11,818   139.1    139.0     62,211
+   4   16,168   4,042    76    11,382    11,376   149.8    149.7     64,904
+   5   16,168   4,042    84    12,608    12,592   150.1    149.9     63,137
+mean 81.4 iter   mean wall 11,899 s   mean cpu 11,891 s   cpu/iter 146.1 s
+range wall 11,382 .. 12,608 s   range iter 76 .. 85
+
+=== lambda = (100.0, 10.0, 100.0)  (5 folds) ===
+fold  n_train  n_test  iter    wall_s     cpu_s  s/iter cpu/iter n_misclass
+   1   16,168   4,042    82    12,302    12,275   150.0    149.7     65,789
+   2   16,168   4,042    81    12,711    12,684   156.9    156.6     61,597
+   3   16,168   4,042    84    12,544    12,517   149.3    149.0     62,922
+   4   16,168   4,042    78    11,774    11,744   150.9    150.6     65,894
+   5   16,168   4,042    82    11,576    11,566   141.2    141.0     64,230
+mean 81.4 iter   mean wall 12,181 s   mean cpu 12,157 s   cpu/iter 149.3 s
+range wall 11,576 .. 12,711 s   range iter 78 .. 84
