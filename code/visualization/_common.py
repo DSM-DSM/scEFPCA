@@ -327,14 +327,71 @@ def nnp_len(ind):
     return int(ind.sum())
 
 
-def draw_panel(ax, fig2d, title, zlim):
-    """One 2x2 map of the simulation figures (`imshow` defaults unchanged)."""
+# ---- colour range and sign conventions of Figures S1-S6 ---------------------
+# The six supplementary figures share one colour map (turbo) and one colour bar per
+# figure, placed to the right of the panel grid.  The colour range is not hand-picked:
+# it is the union of the per-row percentile ranges of the panels actually drawn, so
+# that (i) true and estimated panels of the same column are directly comparable (one
+# range for the whole figure) and (ii) a few outlier cells of an estimated panel do
+# not stretch the range and wash out the differences between adjacent time points.
+SIMU_CMAP = 'turbo'
+SIMU_CLIP_PCT = 1.0          # percentile clipped at each end of a row
+
+
+def draw_panel(ax, fig2d, title, zlim, cmap=SIMU_CMAP):
+    """One map panel of the simulation figures S1-S6 (turbo colour map, shared zlim)."""
     im = ax.imshow(fig2d, origin='lower', extent=[0, 2, 0, 2],
                    vmin=zlim[0], vmax=zlim[1], aspect='equal',
-                   interpolation='nearest')
+                   interpolation='nearest', cmap=cmap)
     ax.set_title(title, fontsize=9)
     ax.set_xticks([]); ax.set_yticks([])
     return im
+
+
+def rowwise_lim(*rows, q=SIMU_CLIP_PCT):
+    """Union of the per-row [q, 100-q] percentile ranges.
+
+    rows: one list/array per row of panels (e.g. the four true snapshots, then the
+    four estimated ones).  Each row is reduced to its own percentile range first, and
+    the figure range is the union -- the estimated row cannot stretch the true row.
+    """
+    los, his = [], []
+    for row in rows:
+        a = np.concatenate([np.asarray(x).ravel() for x in row])
+        a = a[np.isfinite(a)]
+        los.append(float(np.percentile(a, q)))
+        his.append(float(np.percentile(a, 100 - q)))
+    return min(los), max(his)
+
+
+def sym_lim(arrays, q=SIMU_CLIP_PCT):
+    """Symmetric [-m, m] range from the per-array percentile ranges (FPC surfaces)."""
+    a = np.concatenate([np.asarray(x).ravel() for x in arrays])
+    a = a[np.isfinite(a)]
+    m = max(abs(np.percentile(a, q)), abs(np.percentile(a, 100 - q)))
+    return -float(m), float(m)
+
+
+def align_fpc_sign(est, true):
+    """Flip the sign of an estimated FPC surface when it is anti-parallel to the truth.
+
+    A principal-component loadings vector is defined up to sign; the estimate is
+    compared with the true surface by their inner product on the plotting grid and
+    negated when the product is negative.  This is a plotting convention only -- it
+    leaves the fitted object and the published data files unchanged.
+    """
+    est, true = np.asarray(est, dtype=float), np.asarray(true, dtype=float)
+    m = np.isfinite(est) & np.isfinite(true)
+    return -est if float(np.dot(est[m], true[m])) < 0 else est
+
+
+def add_shared_colorbar(fig, im, rect=(0.90, 0.15, 0.018, 0.65), label='value'):
+    """One vertical colour bar for the whole figure (Figures S1-S6)."""
+    cax = fig.add_axes(rect)
+    cb = fig.colorbar(im, cax=cax)
+    cb.ax.tick_params(labelsize=8)
+    cb.set_label(label, fontsize=9)
+    return cb
 
 
 def save_pdf(fig, path):
@@ -382,4 +439,6 @@ __all__ = [
     'uq_colormap', 'uq_tick_values',
     'grid_points', 'fig_matrix', 'nnp_len', 'draw_panel', 'save_pdf',
     'load_plot_cache',
+    'SIMU_CMAP', 'SIMU_CLIP_PCT', 'rowwise_lim', 'sym_lim', 'align_fpc_sign',
+    'add_shared_colorbar',
 ]

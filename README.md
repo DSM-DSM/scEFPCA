@@ -174,7 +174,7 @@ the exact name the manuscript's `\includegraphics` refers to.
 | Figure 3 | `python code/visualization/figure3_cputime_T200.py` | `CPUtime_binary.pdf`, `CPUtime_poisson.pdf` | — |
 | Figure 4 | `python code/visualization/figure4_cputime_T500.py` | `CPUtime_binary_500.pdf`, `CPUtime_poisson_500.pdf` | — |
 | Figure 5 | `python code/visualization/figure5_domain_seaice.py` | `onemap.pdf` | — |
-| Figure 6 | `python code/visualization/figure6_mean_functions.py` | `mean_functions.pdf` | — |
+| Figure 6 | `python code/visualization/figure6_main_effects.py` | `mean_functions.pdf` | — |
 | Figure 7 | `python code/visualization/figure7_pc_functions.py` | `pc_functions.pdf` | — |
 | Figure 8 | `python code/visualization/figure8_model_fitting.py` | `model_fitting.jpeg`, `model_fitting2.jpeg` | — |
 
