@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Supplementary Figure S7 (`fig:uq`) -> uncertainty.jpeg: 12-month forecast UQ surfaces.
+"""Supplementary Figure S8 (`fig:uq`) -> uncertainty.jpeg: 12-month forecast UQ surfaces.
 
 A 3 x 4 panel grid of the one-step-ahead uncertainty of the forecast fit for the twelve
 months, from the AR(2) residual-variance recursion plus the unit observation variance:
@@ -15,11 +15,11 @@ largest value being 10.29) on turbo, with explicit integer ticks.
 
 Usage
 -----
-    python figureS7_uq.py
-    python figureS7_uq.py --fig-out DIR --tab-out DIR
-    python figureS7_uq.py --help
+    python figureS8_uq.py
+    python figureS8_uq.py --fig-out DIR --tab-out DIR
+    python figureS8_uq.py --help
 
-Data file: ``figureS7_uq_data.npz`` -- ``uq`` (20210, 12) with ``uq[:, i-1]`` the surface
+Data file: ``figureS8_uq_data.npz`` -- ``uq`` (20210, 12) with ``uq[:, i-1]`` the surface
 of panel ``i`` in ``months`` (1 ... 12): the panels are panel numbers, not calendar month
 numbers, and the forecast window runs from November 2025 to October 2026, so panel 1
 (i = 1) is 2025-11 and panel 12 (i = 12) is 2026-10.  The file also holds the station
@@ -99,7 +99,7 @@ def main(argv=None):
     f.savefig(fig_path, bbox_inches='tight', dpi=400)
     plt.close(f)
 
-    npz_path = _common.data_path(tab_out, 'figureS7_uq', 'npz')
+    npz_path = _common.data_path(tab_out, 'figureS8_uq', 'npz')
     _common.write_npz(npz_path,
                       months=np.arange(1, 13, dtype=int), uq=UQ,
                       station_rows=np.asarray(rows), station_cols=np.asarray(cols),

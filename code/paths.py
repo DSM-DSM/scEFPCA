@@ -14,8 +14,8 @@ Directory layout (relative to ``code_dist``; this file is ``code_dist/code/paths
       code/                 = PKG_ROOT (directory holding this file)
         data/               = DATA_DIR   small data shipped with the package (6 files)
         models/ estimation/ settings/ results/ tests/
-        eval/               the three table scripts (table1 .. table3)
-        visualization/      the figure scripts (figure1 .. figure8, S1 .. S7)
+        eval/               the four table scripts (table1 .. table4)
+        visualization/      the figure scripts (figure1 .. figure8, S1 .. S8)
       results_data/         = RESULT_DATA
         simulation_slim/    = SLIM_ROOT  slimmed scalar tables (shipped with the package)
         simulation_run/     = RUN_ROOT   raw checkpoint root (not shipped)

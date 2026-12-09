@@ -5,7 +5,7 @@ Usage
 -----
     python verify_local.py                        # checks through tables and figures
     python verify_local.py --paper ../paper       # also compare against main.tex
-    python verify_local.py --full                 # redraw all 18 figures
+    python verify_local.py --full                 # redraw all 19 figures
     python verify_local.py --with-real-data       # also run one real-data fit (slow)
 
 Exit code 0 means every check passed.
@@ -46,7 +46,7 @@ def main():
                     help='repository root (default: this script\'s directory)')
     ap.add_argument('--paper', default=None,
                     help='path to the manuscript directory holding main.tex')
-    ap.add_argument('--full', action='store_true', help='redraw all 18 figures')
+    ap.add_argument('--full', action='store_true', help='redraw all 19 figures')
     ap.add_argument('--with-real-data', action='store_true',
                     help='also run one real-data fit (about 40 minutes)')
     a = ap.parse_args()

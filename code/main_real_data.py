@@ -71,16 +71,20 @@ N_TRAIN = 298          # 2001-01 .. 2025-10 (310 - 12)
 N_FORECAST = 12        # the 12 predicted months 2025-11 .. 2026-10
 NBASIS_FOURIER = 5     # nbasis=5 (the default is 11)
 PERIOD = 12.0
-J = 2                  # number of FPCs
-P_AR = 2               # AR order
+# J and the AR order stay module constants because init_chain and the forecasting block read
+# them at call time.  The (J, p) CV grid overrides them through the environment (SEFPC_J /
+# SEFPC_P), so run_cv_slice.py --J / --p can run any grid point without editing this file.
+J = int(os.environ.get('SEFPC_J', 2))       # number of FPCs (default 2)
+P_AR = int(os.environ.get('SEFPC_P', 2))    # AR order of the FPC scores (default 2)
 D_ORDER, R_SMOOTH = 3, 1
 PENALTY = (1.0, 10.0, 10000.0)   # 5-fold leave-location-out CV winner on the 310-month v6 cube (27-combination grid)
 SIGMA20 = 1.0
 DATA_FILE = DATA_DIR / 'seaice_list.npz'   # v6 cube, (304, 448, 310), domain 20,210 cells
 
-# default output directory of the cross validation run: the CV results ship with the
-# repository, so the default is results_data/seaice/cv (the directory that already holds
-# the published cv_results_slice.csv); pass --out-dir to write elsewhere
+# default output directory of the cross validation run: results_data/seaice/cv, the
+# directory that holds the published (J, p) tables.  A fresh run writes its raw
+# cv_results_slice.csv there as well; pass --out-dir to keep the raw slice elsewhere and
+# leave the published tables untouched
 CV_OUT_DEFAULT = Path(__file__).resolve().parents[1] / 'results_data' / 'seaice' / 'cv'
 
 

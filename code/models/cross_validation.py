@@ -459,16 +459,24 @@ class LeaveLocationOutCV:
         truth = z_test.reshape(T, n_test).T                 # (n_test, T)
         if not np.all(np.isfinite(gamma_k)):
             n_misclass = int(truth.size)                    # a diverged fit scores the worst possible value
+            n_logloss = float('inf')
             diverged = True
         else:
-            est = (1.0 / (1.0 + np.exp(-gamma_k))) > self.threshold
+            p_hat = 1.0 / (1.0 + np.exp(-gamma_k))
+            est = p_hat > self.threshold
             n_misclass = int((est != truth.astype(bool)).sum())
+            # 留出格子的 Bernoulli 对数损失（deviance 的一半）：与误分类率同一批拟合的连续准则，
+            # 是 AIC 的留出样本对应物——用留出评估代替数不清的参数个数 k。
+            pc = np.clip(p_hat, 1e-12, 1.0 - 1e-12)
+            zz = truth.astype(float)
+            n_logloss = float(-(zz * np.log(pc) + (1.0 - zz) * np.log(1.0 - pc)).sum())
             diverged = bool(params.get('diverged', False))
         return {
             'k_fold': int(fold_id),
             'n_train': n_train,
             'n_test': n_test,
             'n_misclass': n_misclass,
+            'n_logloss': n_logloss,
             'n_cell_months': int(truth.size),
             'iter': int(params.get('iter', -1)),
             'diverged': diverged,

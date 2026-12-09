@@ -25,6 +25,11 @@ Usage
     python run_cv_slice.py --tasks 0,5,7 --workers 4 --out-dir DIR
     python run_cv_slice.py --tasks 0 --max-iter 2 --out-dir DIR   # smoke
     python run_cv_slice.py --summarize --out-dir DIR              # summary only
+    python run_cv_slice.py --tasks 0-134 --workers 16 --J 3 --p 1 --out-dir DIR
+                                                            # one point of the (J, p) grid:
+                                                            # J and p are recorded in the csv
+                                                            # (last two columns) and in the
+                                                            # provenance record
 
 Design notes
 ------------
@@ -61,7 +66,10 @@ Outputs (in --out-dir)
                             misclass_rate, with rank and folds_done
     cv_results_slice.meta.json   provenance of the csv
 
-The criterion is the R one: sum(fold n_misclass) / (n_cells * T).
+The criterion is the R one: sum(fold n_misclass) / (n_cells * T).  The held-out Bernoulli
+log-loss of the same fits is recorded alongside (column n_logloss; n/a in rows produced
+before the column existed) as a continuous companion criterion -- the out-of-sample
+counterpart of the deviance in AIC, which needs no parameter count.
 
 ASCII only, UTF-8 without BOM, LF.
 """
@@ -99,6 +107,42 @@ if CODE_DIR not in sys.path:
 
 import numpy as np                                        # noqa: E402  (after the pin)
 
+
+def _preparse_jp(argv):
+    """--J / --p must be resolved BEFORE main_real_data is imported.
+
+    main_real_data reads its module constants J and P_AR from SEFPC_J / SEFPC_P at import
+    time, and every worker re-imports this module under spawn with the parent's sys.argv,
+    so resolving the two flags here and exporting them applies the same (J, p) in the
+    parent and in all workers.  argparse sees the same flags again in main() and the two
+    readings are cross-checked there.
+    """
+    J = P = None
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok in ('--J', '--p') and i + 1 < len(argv):
+            key, val = tok, argv[i + 1]
+            i += 2
+        elif tok.startswith('--J=') or tok.startswith('--p='):
+            key, val = tok.split('=', 1)
+            i += 1
+        else:
+            i += 1
+            continue
+        if key == '--J':
+            J = int(val)
+        else:
+            P = int(val)
+    return J, P
+
+
+_J, _P = _preparse_jp(sys.argv[1:])
+if _J is not None:
+    os.environ['SEFPC_J'] = str(_J)
+if _P is not None:
+    os.environ['SEFPC_P'] = str(_P)
+
 import main_real_data as mrd                              # noqa: E402
 from models.cross_validation import LeaveLocationOutCV    # noqa: E402
 from settings.seaice_params import GRID_MUS, GRID_MUT, GRID_PC, K_FOLD  # noqa: E402
@@ -108,7 +152,7 @@ from settings.seaice_params import GRID_MUS, GRID_MUT, GRID_PC, K_FOLD  # noqa: 
 # --------------------------------------------------------------------------------------
 FIELDS = ['task_id', 'lambmus', 'lambmut', 'lambpc', 'k_fold', 'n_train', 'n_test',
           'n_misclass', 'n_cell_months', 'iter', 'diverged', 'wall_s', 'cpu_s',
-          'host', 'pid', 'utc']
+          'host', 'pid', 'utc', 'J', 'p', 'n_logloss']
 
 RESULTS_NAME = 'cv_results_slice.csv'
 SUMMARY_NAME = 'cv_summary_slice.csv'
@@ -120,7 +164,8 @@ V6_CUBE_NAME = 'seaice_list.npz'
 DEFAULT_OUT_DIR = os.path.join(CODE_DIR, '..', 'results_data', 'seaice', 'cv_slice')
 
 # provenance keys compared when resuming
-PROV_KEYS = ('data_md5', 'n_cells', 'T', 'folds', 'seed', 'max_iter', 'tol', 'grid')
+PROV_KEYS = ('data_md5', 'n_cells', 'T', 'folds', 'seed', 'max_iter', 'tol', 'grid',
+             'J', 'p')
 
 
 def die(msg, code=2):
@@ -255,6 +300,10 @@ def build_provenance(data_file, n_cells, shape, T, folds, seed, max_iter, tol, w
         'tol': float(tol),
         'grid': 'mus=%s;mut=%s;pc=%s' % (list(GRID_MUS), list(GRID_MUT), list(GRID_PC)),
         'task_count': int(len(GRID_MUS) * len(GRID_MUT) * len(GRID_PC) * folds),
+        'J': int(mrd.J),
+        'p': int(mrd.P_AR),
+        'cv_init': {'K0': [0.5] * int(mrd.P_AR),
+                    'hj0': [1.0] + [0.1] * (int(mrd.J) - 1)},
         'criterion': 'sum(fold n_misclass) / (n_cells * T)',
         'threads': 'OMP/OPENBLAS/MKL/NUMEXPR/VECLIB = 1 per worker',
         'workers_requested': int(workers),
@@ -427,7 +476,14 @@ def _init_worker(cfg):
         return mrd.init_chain(bridge, z_tr, B1_tr, basis_tr, Bt_tr, ni_tr, P_tr, Pt_tr,
                               nb_, nc_, len(ni_tr), int(ni_tr[0]))
 
-    cv = LeaveLocationOutCV(K_fold=int(cfg['folds']), seed=int(cfg['seed']))
+    # CV initial values follow the R-script convention hardcoded in LeaveLocationOutCV:
+    # K0 = 0.5 per AR lag and hj0 = (1.0, 0.1, ...), i.e. 1.0 for the first component and 0.1
+    # for the others.  At J = p = 2 this is exactly the published (2, 2) CV ((0.5, 0.5) and
+    # (1.0, 0.1)); for the other grid points the same pattern is extended, because the class
+    # defaults are fixed to J = p = 2 and would otherwise crash the EM for J != 2 or p != 2.
+    J_, p_ = int(mrd.J), int(mrd.P_AR)
+    cv = LeaveLocationOutCV(K_fold=int(cfg['folds']), seed=int(cfg['seed']),
+                            K0=tuple([0.5] * p_), hj0=tuple([1.0] + [0.1] * (J_ - 1)))
     folds = cv.fold_indices(n_cells)
     if len(folds) != int(cfg['folds']):
         raise RuntimeError('fold_indices returned %d folds, expected %d'
@@ -447,6 +503,9 @@ def _init_worker(cfg):
         'n_cells': n_cells,
         'ready_s': time.time() - t0,
     }
+
+
+_LOGLOSS_PLACEHOLDER = 'n/a'    # 旧版行（对数损失列之前的 (2, 2) CV）没有这一列
 
 
 def _run_task(task_id):
@@ -481,6 +540,9 @@ def _run_task(task_id):
         'diverged': int(bool(fit['diverged'])),
         'wall_s': '%.1f' % float(fit['wall']),
         'cpu_s': '%.1f' % float(fit['cpu']),
+        'J': int(mrd.J),
+        'p': int(mrd.P_AR),
+        'n_logloss': ('%.3f' % float(fit['n_logloss'])) if 'n_logloss' in fit else _LOGLOSS_PLACEHOLDER,
         'host': socket.gethostname(),
         'pid': os.getpid(),
         'utc': utcnow(),
@@ -516,14 +578,20 @@ def write_summary(out_dir, tiles, done, n_cells, T, folds):
                   if (pi * folds + (k - 1)) in done]
         n_mis = sum(int(r['n_misclass']) for r in rows_p)
         n_cm = sum(int(r['n_cell_months']) for r in rows_p)
+        # 对数损失只在全部折都有该列时才汇总（旧版 (2, 2) 行没有这一列 -> None）
+        ll_vals = [r.get('n_logloss') for r in rows_p]
+        has_ll = all(v not in (None, _LOGLOSS_PLACEHOLDER) for v in ll_vals)
+        n_ll = sum(float(v) for v in ll_vals) if has_ll else None
         groups[pi] = {
             'penalty_index': pi,
             'lambmus': pen[0], 'lambmut': pen[1], 'lambpc': pen[2],
             'folds_done': len(rows_p),
             'k_fold_expected': folds,
             'n_misclass_total': n_mis,
+            'n_logloss_total': n_ll,
             'n_cell_months': n_cm,
             'misclass_rate': (n_mis / denom) if denom else float('nan'),
+            'logloss_rate': (n_ll / denom) if (has_ll and denom) else None,
             'complete': len(rows_p) == folds,
         }
 
@@ -533,12 +601,24 @@ def write_summary(out_dir, tiles, done, n_cells, T, folds):
     with open(tmp, 'w', newline='', encoding='utf-8') as fh:
         w = csv.writer(fh, lineterminator='\n')
         w.writerow(['rank', 'lambmus', 'lambmut', 'lambpc', 'folds_done', 'k_fold_expected',
-                    'n_misclass_total', 'n_cell_months', 'misclass_rate'])
+                    'n_misclass_total', 'n_cell_months', 'misclass_rate', 'n_logloss_total',
+                    'logloss_rate'])
         for rank, g in enumerate(ordered, 1):
             w.writerow([rank, fmt_g(g['lambmus']), fmt_g(g['lambmut']), fmt_g(g['lambpc']),
                         g['folds_done'], g['k_fold_expected'], g['n_misclass_total'],
-                        g['n_cell_months'], '%.8f' % g['misclass_rate']])
+                        g['n_cell_months'], '%.8f' % g['misclass_rate'],
+                        '' if g['n_logloss_total'] is None else '%.3f' % g['n_logloss_total'],
+                        '' if g['logloss_rate'] is None else '%.8f' % g['logloss_rate']])
     os.replace(tmp, path)
+    # 对数损失的第二排名（只在该点全部折都有该列时给出；主排名仍按 misclass_rate）
+    by_ll = [g for g in groups.values() if g['complete'] and g['logloss_rate'] is not None]
+    if by_ll:
+        b = min(by_ll, key=lambda g: g['logloss_rate'])
+        print('[cv] best penalty by held-out log-loss over %d complete group(s): '
+              'lambdas=(%s, %s, %s) logloss_rate=%.8f (n_logloss=%s / %d cell-months)'
+              % (len(by_ll), fmt_g(b['lambmus']), fmt_g(b['lambmut']), fmt_g(b['lambpc']),
+                 b['logloss_rate'], '%.3f' % b['n_logloss_total'], b['n_cell_months']),
+              flush=True)
 
     n_tasks_total = len(tiles)
     covered = sum(g['folds_done'] for g in groups.values())
@@ -594,6 +674,12 @@ def main():
                     help='fold permutation seed (default 1, as LeaveLocationOutCV)')
     ap.add_argument('--folds', type=int, default=None,
                     help='number of CV folds (default settings.seaice_params.K_FOLD = 5)')
+    ap.add_argument('--J', type=int, default=None,
+                    help='number of FPCs (default main_real_data.J = 2); exported as SEFPC_J '
+                         'before main_real_data is imported')
+    ap.add_argument('--p', type=int, default=None,
+                    help='AR order of the FPC scores (default main_real_data.P_AR = 2); exported '
+                         'as SEFPC_P before main_real_data is imported')
     ap.add_argument('--summarize', action='store_true',
                     help='only (re)write cv_summary_slice.csv from the existing csv')
     ap.add_argument('--no-summary', action='store_true',
@@ -601,6 +687,12 @@ def main():
     ap.add_argument('--allow-provenance-mismatch', action='store_true',
                     help='resume even if the existing rows were produced with other settings')
     a = ap.parse_args()
+
+    # the flags were already applied before the import (see _preparse_jp); make sure the
+    # two readings agree so a typo cannot run one grid point under another point's label
+    if (a.J is not None and int(a.J) != int(mrd.J)) or (a.p is not None and int(a.p) != int(mrd.P_AR)):
+        die('--J/--p (%s, %s) disagree with the imported model constants J=%d, P_AR=%d'
+            % (a.J, a.p, mrd.J, mrd.P_AR))
 
     folds = int(a.folds) if a.folds else int(K_FOLD)
     if folds < 2:
@@ -641,6 +733,9 @@ def main():
                              LeaveLocationOutCV(K_fold=folds, seed=a.seed)
                              .fold_indices(n_cells)]), flush=True)
     print('  EM        : max_iter=%d tol=%g' % (a.max_iter, a.tol), flush=True)
+    print('  model     : J=%d FPC(s), AR order p=%d' % (mrd.J, mrd.P_AR), flush=True)
+    print('  criteria  : misclass_rate (R criterion, primary) + held-out Bernoulli log-loss '
+          '(n_logloss column, continuous companion)', flush=True)
     print('  threads   : OMP/OPENBLAS/MKL/NUMEXPR/VECLIB = 1 per worker', flush=True)
     print('  out-dir   : %s' % out_dir, flush=True)
     print('=' * 78, flush=True)
@@ -727,12 +822,12 @@ def main():
             append_row(results_path, row)
             done[row['task_id']] = row
             print('[done] task %d (%s, %s, %s) fold %d n_train=%s n_test=%s '
-                  'n_misclass=%s iter=%s diverged=%s wall=%ss cpu=%ss rss=%.0fMB '
+                  'n_misclass=%s n_logloss=%s iter=%s diverged=%s wall=%ss cpu=%ss rss=%.0fMB '
                   '[%d/%d]'
                   % (row['task_id'], row['lambmus'], row['lambmut'], row['lambpc'],
                      row['k_fold'], row['n_train'], row['n_test'], row['n_misclass'],
-                     row['iter'], row['diverged'], row['wall_s'], row['cpu_s'],
-                     res['rss_mb'], finished, len(run_ids)), flush=True)
+                     row['n_logloss'], row['iter'], row['diverged'], row['wall_s'],
+                     row['cpu_s'], res['rss_mb'], finished, len(run_ids)), flush=True)
     except KeyboardInterrupt:
         print('[cv] interrupted; terminating the pool (finished tiles are already on disk)',
               file=sys.stderr, flush=True)
