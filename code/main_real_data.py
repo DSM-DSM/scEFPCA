@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-sEFPC Arctic sea ice real-data analysis (Python reproduction, VEM only)
+sEFPC Arctic sea ice real-data analysis (VEM only)
 =======================================================================
 Two modes:
 - analyze : T=310, full 2001-01..2026-10 fit
@@ -26,13 +26,12 @@ analyze : Fourier(5, period=12) + a cubic B-spline without intercept (3 columns)
   accuracy (the Table 3 convention).
 
 Cross validation (optional, off by default):
-- --cv turns on the leave-location-out K-fold CV ported from the R function
-  CV_sEFPCMainEffect.R: the spatial cells are split into K contiguous blocks of one
-  fixed permutation, each fold fits on the remaining cells with all T time points and
-  scores the held-out cells, and the criterion is
+- --cv turns on the leave-location-out K-fold CV: the spatial cells are split into K
+  contiguous blocks of one fixed permutation, each fold fits on the remaining cells
+  with all T time points and scores the held-out cells, and the criterion is
   sum(fold misclassification counts) / (n_cells * T).
-- The penalty grid is (GRID_MUS x GRID_MUT x GRID_PC) = 27 combinations, taken from
-  settings/seaice_params.py (R lines 127-131 of MainEffects_seaice_data_analysis.R).
+- The penalty grid is (GRID_MUS x GRID_MUT x GRID_PC) = 27 combinations, defined in
+  settings/seaice_params.py.
 - Output: cv_results.csv (one row per fold), cv_summary.csv (one row per grid point,
   sorted by misclassification rate) and best_penalty.json, which --penalty-from reads
   back for a full fit. Without --cv the behaviour is unchanged.
@@ -398,11 +397,11 @@ def parse_grid_subset(text, n_total):
 
 def run_cv(data_file=None, out_dir=None, grid_subset=None, folds=None, max_iter=100,
            tol=0.005, seed=1):
-    """Leave-location-out K-fold CV over the penalty grid (port of CV_sEFPCMainEffect.R)
+    """Leave-location-out K-fold CV over the penalty grid
 
     One row per fold in cv_results.csv, one sorted row per grid point in cv_summary.csv,
     and the winner in best_penalty.json. The criterion of a grid point is
-    sum(fold misclassification counts) / (n_cells * T) (R line 126), n_cells = the number
+    sum(fold misclassification counts) / (n_cells * T), n_cells = the number
     of domain cells of the loaded cube and T = 310 months.
     """
     t_start = time.time()
@@ -508,8 +507,8 @@ def run_cv(data_file=None, out_dir=None, grid_subset=None, folds=None, max_iter=
                    'n_cells': n, 'T': T, 'seed': int(seed),
                    'max_iter': int(max_iter), 'tol': tol,
                    'grid_size': len(grid), 'grid_evaluated': len(active),
-                   'criterion': 'sum(fold misclass counts)/(n_cells*T), R CV_sEFPCMainEffect.R line 126',
-                   'rng_note': 'numpy seed is reproducible but not bit-identical to R sample()'},
+                   'criterion': 'sum(fold misclass counts)/(n_cells*T)',
+                   'rng_note': 'the fold permutation depends only on the numpy seed'},
                   fh, indent=2)
         fh.write('\n')
     print(f"  -> {best_path}")

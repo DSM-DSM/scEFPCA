@@ -25,12 +25,11 @@ PENALTY = np.array([1.0, 10.0, 10000.0])
 # CV
 K_FOLD = 5
 
-# CV grid of the penalty triple (lambda_mu, lambda_nu, lambda_pc)
-# Taken from the original R script, sea_ice_data_analysis/MainEffects_seaice_data_analysis.R
-# lines 127-131: grid_lambmus = c(1,100,10000), grid_lambmut = c(0.1,1,10),
-# grid_lambpc = c(1,100,10000), expanded with expand.grid (first column varies fastest
-# -> 27 combinations). Only the CV grid is defined here; the penalty used for the
-# reported fit = (1, 10, 10000), the CV winner.
+# CV grid of the penalty triple (lambda_mu, lambda_nu, lambda_pc):
+# lambda_mu in {1, 100, 10000}, lambda_nu in {0.1, 1, 10} and lambda_pc in
+# {1, 100, 10000}, expanded column-major with the first column varying fastest,
+# which gives 27 combinations. Only the CV grid is defined here; the penalty used
+# for the reported fit = (1, 10, 10000), the CV winner.
 GRID_MUS = (1.0, 100.0, 10000.0)
 GRID_MUT = (0.1, 1.0, 10.0)
 GRID_PC = (1.0, 100.0, 10000.0)

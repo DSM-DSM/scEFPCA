@@ -5,8 +5,8 @@ In the sea-ice application the number J of FPC functions is selected from the sc
 of the empirical variances of the FPC scores.  The shares are computed from four
 full-data fits at the largest candidate AR order (p = 4), each at the penalty selected
 for that (J, p = 4) combination, so that the J axis is comparable across fits.  VEM does
-not return the FPCs in decreasing order of variance, so the shares are sorted before
-they are plotted.
+not return the FPCs in decreasing order of variance, so the shipped table stores them
+sorted and the plot draws them in that stored order.
 
 Data file: results_data/seaice/cv/cv_scree_p4.csv (one row per fitted J: the marginal
 variances Var(alpha_j), their shares and the cumulative shares; generated from the
@@ -40,7 +40,7 @@ def load_scree():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description='Draw supplementary Figure S8 (scree.pdf): the empirical variance '
+        description='Draw supplementary Figure S7 (scree.pdf): the empirical variance '
                     'shares of the FPC scores for the fits with J = 2, 3, 4, 5 at p = 4')
     _common.add_output_args(ap)
     args = ap.parse_args(argv)

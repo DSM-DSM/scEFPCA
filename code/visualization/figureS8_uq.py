@@ -85,7 +85,7 @@ def draw_uncertainty(UQ, rows, cols):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description='Draw supplementary Figure S7 (uncertainty.jpeg): the twelve forecast '
+        description='Draw supplementary Figure S8 (uncertainty.jpeg): the twelve forecast '
                     'UQ surfaces of the sea-ice model, plus its data file')
     _common.add_output_args(ap)
     args = ap.parse_args(argv)

@@ -48,7 +48,7 @@ def build_inputs(ni, n_t, nb=4, nc=5, J=2, p=1):
 def kalmanfilter_ref(x_update, diagGamma, B, theta_mu, theta_nu,
                      theta_b, theta_c, c_t, HJ0, Theta0,
                      T_base, ni, sigma20):
-    """Per-time-point dimension reference implementation (fixed nt; must be bit-identical to the new dim_state version)"""
+    """Per-time-point dimension baseline loop (fixed nt; must be bit-identical to the new dim_state version)"""
     n_kal = len(ni)
     J = HJ0.shape[0]
     p = T_base.shape[0] // J - 1
@@ -108,7 +108,7 @@ def kalmanfilter_ref(x_update, diagGamma, B, theta_mu, theta_nu,
 
 
 def statesmooth_ref(B, Theta0, invF, Q, b, v, ni, T_base):
-    """Per-time-point dimension reference implementation (fixed nt)"""
+    """Per-time-point dimension baseline loop (fixed nt)"""
     n = len(ni)
     J = Theta0.shape[1]
     p = T_base.shape[0] // J - 1
@@ -232,7 +232,7 @@ def run_case(name, ni, n_t):
 
 
 def compare_fixed_nt():
-    """Fixed nt: new dim_state implementation vs the per-time-point reference -- must be bit-identical"""
+    """Fixed nt: new dim_state implementation vs the per-time-point baseline -- must be bit-identical"""
     np.random.seed(7)
     ni = np.array([6, 6, 6])
     n_t = 3
@@ -273,7 +273,7 @@ if __name__ == "__main__":
     ok2 = run_case("dynamic nt (large swings)", np.array([3, 10, 6, 2]), n_t=4)
     # Fixed nt: shapes and finiteness
     ok3 = run_case("fixed nt", np.array([6, 6, 6]), n_t=3)
-    # Fixed-nt bitwise equivalence (vs the per-time-point reference implementation)
+    # Fixed-nt bitwise equivalence (vs the per-time-point baseline loop)
     ok4 = compare_fixed_nt()
 
     print("\n" + "=" * 60)

@@ -11,7 +11,7 @@ This module contains:
 - refine(): triangulation refinement
 - mkcc(): enforce the counter-clockwise orientation
 
-Paper reference: Shen et al. (JASA)
+Paper: Shen et al. (JASA)
 """
 
 import numpy as np
@@ -135,7 +135,7 @@ def flip(matrix_fl: np.ndarray) -> np.ndarray:
 # ==============================================================================
 
 def cr_indices(d_ci: int, r_ci: int) -> tuple:
-    """Build the index arrays of the smoothness constraints (a strict match of the reference cr_indices)
+    """Build the index arrays of the smoothness constraints
 
     Parameters:
         d_ci: polynomial degree
@@ -144,7 +144,7 @@ def cr_indices(d_ci: int, r_ci: int) -> tuple:
     Returns:
         (I1_ci, I2_ci): index matrices (1-based)
         - I1_ci: (d_ci - r_ci + 1) x ((r_ci+1)(r_ci+2)/2)
-        - I2_ci: (d_ci + 1) x 1
+        - I2_ci: (d_ci - r_ci + 1) x 1
     """
     nrows = d_ci - r_ci + 1
     ncols = (r_ci + 1) * (r_ci + 2) // 2
@@ -156,13 +156,13 @@ def cr_indices(d_ci: int, r_ci: int) -> tuple:
 
     for j in range(r_ci + 1):
         for k in range(r_ci - j + 1):
-            # new.col.ci = (start.ci+k):(start.ci+k+d.ci-r.ci), 1-based
+            # the column runs from start_ci + k through start_ci + k + nrows - 1 (1-based)
             I1_ci[:, col_idx] = np.arange(start_ci + k, start_ci + k + nrows)
             col_idx += 1
         start_ci += D_ci
         D_ci -= 1
 
-    # I2.ci = (-r*r/2 + r*(d+3/2) + 1):(-r*r/2 + r*(d+1/2) + d + 1)
+    # closed-form first and last entries of I2_ci (1-based), evaluated below:
     start_i2 = int(-r_ci * r_ci / 2 + r_ci * (d_ci + 1.5) + 1)
     end_i2 = int(-r_ci * r_ci / 2 + r_ci * (d_ci + 0.5) + d_ci + 1)
     I2_ci = np.arange(start_i2, end_i2 + 1, dtype=int)
@@ -171,7 +171,7 @@ def cr_indices(d_ci: int, r_ci: int) -> tuple:
 
 
 def crcellarrays(d_cs: int, r_cs: int) -> tuple:
-    """Build the cell arrays of the smoothness constraints (a strict match of the reference crcellarrays)
+    """Build the cell arrays of the smoothness constraints
 
     Parameters:
         d_cs: polynomial degree
@@ -189,9 +189,9 @@ def crcellarrays(d_cs: int, r_cs: int) -> tuple:
     s2_cs = 1
     for j in range(d_cs + 1):
         D1_cs[j] = s1_cs
-        s1_cs += d_cs - j          # d.cs+1-j where j is 1-based
+        s1_cs += d_cs - j          # d_cs + 1 - j, with j 1-based
         D2_cs[j] = s2_cs
-        s2_cs += d_cs + 1 - j      # d.cs+2-j where j is 1-based
+        s2_cs += d_cs + 1 - j      # d_cs + 2 - j, with j 1-based
 
     I1_cs = []
     I2_cs = []
@@ -199,11 +199,11 @@ def crcellarrays(d_cs: int, r_cs: int) -> tuple:
     # I2_cs[0]: flip(J2)
     I2_cs.append(flip(J2_cs).astype(int))
 
-    # I2_cs[1]: flip(D1 - r)[1:(d+1-r)]
+    # I2_cs[1]: D1 - r, truncated to its first d_cs + 1 - r_cs entries, then flipped
     Temp = D1_cs - r_cs
     I2_cs.append(flip(Temp[:d_cs + 1 - r_cs]).astype(int).reshape(-1, 1))
 
-    # I2_cs[2]: (D2 + r)[1:(d+1-r)]
+    # I2_cs[2]: (D2 + r), truncated to its first d_cs + 1 - r_cs entries
     Temp = D2_cs + r_cs
     I2_cs.append(Temp[:d_cs + 1 - r_cs].astype(int).reshape(-1, 1))
 

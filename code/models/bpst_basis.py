@@ -4,7 +4,7 @@ BPST (Bivariate Penalized Splines on Triangulation) basis function module
 Core Bernstein-basis functions on a triangulation.
 
 This module evaluates bivariate Bernstein spline basis functions on a triangulation.
-Paper reference: Shen et al. (JASA) "Exponential-Family PCA of 2D Functional Data with Serial Correlation"
+Paper: Shen et al. (JASA) "Exponential-Family PCA of 2D Functional Data with Serial Correlation"
 
 Core functions:
 - bary(): barycentric coordinates (paper basis expansion)
@@ -25,12 +25,12 @@ from scipy.special import comb
 # ==============================================================================
 
 def my_colors(n: int, alpha: float = 1.0):
-    """Approximation of the original colour helper (rainbow palette)
+    """Simple rainbow colour helper
 
-    Not a faithful port: the first n - n//4 colours of matplotlib's rainbow are returned
-    and the alpha argument is currently ignored.  No script of this package imports it
-    (the figure scripts use their own colour maps); it is kept so that ports of the
-    legacy plotting code still finds it.
+    Approximation of the matplotlib rainbow palette: n - n//4 colours are sampled and
+    returned; the alpha argument is currently ignored.  No script of this package
+    imports it (the figure scripts use their own colour maps); it is kept for callers
+    that still use it.
     """
     if n <= 0:
         return []

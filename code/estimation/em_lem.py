@@ -26,7 +26,7 @@ from em_core import (sub_matrix, sub_vector,
 _DIAG_COND_DPHAT = []
 
 # Diagnostic: when SEFPC_DUMP_ESTEP1=<dir> is set, export the intermediate quantities of the first E-step iteration
-# (x_update/diagGamma/gammahat/alphahat/Vhat) for a term-by-term comparison with the reference implementation.
+# (x_update/diagGamma/gammahat/alphahat/Vhat) for a term-by-term numerical check of the E-step.
 _DUMP_DIR = os.environ.get('SEFPC_DUMP_ESTEP1', '')
 
 # Monitoring mode (certified re-runs of diverged seeds): SEFPC_MONITOR=1 lifts the sigma2>100 divergence early stop
@@ -45,7 +45,6 @@ def _dump(name, arr):
 def Update_Mode(z: np.ndarray, gamma_old: np.ndarray, family: str) -> tuple:
     """LEM E-step: Newton-Raphson mode update
 
-    Corresponds to the reference Update_Mode()
 
     Bernoulli:
         x_update = gamma + (1+exp(gamma))^2 * z / exp(gamma) - (1+exp(gamma))
@@ -79,7 +78,6 @@ def Update_Mode(z: np.ndarray, gamma_old: np.ndarray, family: str) -> tuple:
 def Tcreate(K0: np.ndarray, J: int, p: int) -> np.ndarray:
     """Construct the state transition matrix T of the AR(p) process
 
-    Corresponds to the reference Tcreate()
 
     T = [[k1*I_J, k2*I_J, ..., kp*I_J, 0_J],
          [I_{p*J},             0_{p*J, J}]]
@@ -105,7 +103,7 @@ def kalmanfilter(x_update: np.ndarray, diagGamma: np.ndarray,
                  c_t: np.ndarray, HJ0: np.ndarray, Theta0: np.ndarray,
                  T_base: np.ndarray, ni: np.ndarray,
                  sigma20: float) -> dict:
-    """Kalman forward filter (a strict match of the reference kalmanfilter() of the LEM path)
+    """Kalman forward filter of the LEM path
 
     State vector: x_t = [tilde_gamma_t, beta_t], beta_t = (alpha_{t+p},...,alpha_t)
     where tilde_gamma_t = gamma_t - B*theta_mu - nu_t - B*theta_b*(theta_c^T c_t)
@@ -117,25 +115,25 @@ def kalmanfilter(x_update: np.ndarray, diagGamma: np.ndarray,
     Observation equation:
         y_t = S_tilde * x_t + epsilon_t,  epsilon_t ~ N(0, Gamma_t)
 
-    Reference flow (for every time point t):
+    Flow (for every time point t):
         1. bt/Qt = the *predicted* state of the current time (b1/Q1 at t=1)
         2. innovation vt = y_t - S_tilde @ bt, where y_t = x_update_t - Bt@theta_mu - nu_t
         3. Ft = Qt[:nt,:nt] + Gamma_t  (S=[I,0] selects the upper-left block of Qt)
         4. update: btt = bt + Qt S^T Ft^-1 vt;  Qtt = Qt - Qt S^T Ft^-1 S Qt
         5. predict the next step: bt_next = T_t @ btt + mut_tilde;
                        Qt_next = T_t @ Qtt @ T_t^T + barH_t
-        6. store the *predicted* state for the smoother (the smoother reads these b_kal/Q_kal buffers)
+        6. store the *predicted* state for the smoother (the smoother reads these b_store/Q_store buffers)
 
-    Note: as in the reference algorithm, this implementation requires every nt to be equal (fixed state dimension).
+    Note: the state dimension is fixed to the largest nt; nt itself may vary between time points.
     Paper Eq(16-21)
     """
     n_kal = len(ni)
     J = HJ0.shape[0]
     p = T_base.shape[0] // J - 1
     ntmax = int(np.max(ni))
-    # The state dimension is fixed at ntmax + (p+1)*J (matching the size of the bt_store/Qt_store buffers).
+    # The state dimension is fixed at ntmax + (p+1)*J (matching the size of the b_store/Q_store buffers).
     # The gamma slots always span ntmax, only their first nt entries are observed at each time (selected by S_tilde) and the unobserved slots
-    # are padded with 0. With a fixed nt, ntmax == nt and this is exactly equivalent to the original per-time-point dimension.
+    # are padded with 0. With a fixed nt, ntmax == nt and this is exactly equivalent to a per-time-point state dimension.
     dim_state = ntmax + (p + 1) * J
 
     Theta_bc = np.outer(theta_b, theta_c)
@@ -201,12 +199,12 @@ def kalmanfilter(x_update: np.ndarray, diagGamma: np.ndarray,
         # Gamma_t: observation noise
         Gamma_t = np.diag(diagGammat_vec)
 
-        # ---- Innovation (compare the reference: vt = gammat - Bt*theta_mu - tem2*ones - S_tilde*bt) ----
+        # ---- Innovation: vt = gammat - Bt*theta_mu - tem2*ones - S_tilde*bt ----
         # Note: in numpy 2.x float() does not accept arrays with ndim>0, .item() must be used
         ct_dot_tnu = (ct.T @ theta_nu).item()
         vt = gammat_vec - Bt @ theta_mu - ct_dot_tnu * np.ones(nt) - S_tilde @ bt
 
-        # Innovation covariance (reference: Ft = Qt[0:nt, 0:nt] + Gammat; S=[I,0] is equivalent)
+        # Innovation covariance: Ft = Qt[0:nt, 0:nt] + Gammat; S=[I,0] is equivalent
         Ft = Qt[:nt, :nt] + Gamma_t
         invFt = safe_solve(Ft, np.eye(nt))
 
@@ -218,7 +216,7 @@ def kalmanfilter(x_update: np.ndarray, diagGamma: np.ndarray,
         invF_store.append(invFt)
         v_store.append(vt)
 
-        # ---- Predict the next step (reference: bt_store = T_t*btt + mut_tilde) ----
+        # ---- Predict the next step: bt = T_t*btt + mut_tilde ----
         if t < n_kal - 1:
             bt = T_t @ btt + mut_tilde
             Qt = T_t @ Qtt @ T_t.T + barH_t
@@ -232,7 +230,7 @@ def kalmanfilter(x_update: np.ndarray, diagGamma: np.ndarray,
 def statesmooth(B: np.ndarray, Theta0: np.ndarray,
                 invF: list, Q: list, b: list, v: list,
                 ni: np.ndarray, T_base: np.ndarray) -> dict:
-    """Kalman backward smoothing (a strict match of the reference statesmooth() of the LEM path)
+    """Kalman backward smoothing of the LEM path
 
     Backward recursion (the Koopman smoother, using the *predicted* quantities b[t]/Q[t] = a_{t|t-1}/P_{t|t-1}):
         L_t = T_t - T_t * Q_t * S_tilde^T * F_t^{-1} * S_tilde
@@ -241,7 +239,7 @@ def statesmooth(B: np.ndarray, Theta0: np.ndarray,
         hat{x_t} = b_t + Q_t * r_{t-1}
         V_t = Q_t - Q_t * N_{t-1} * Q_t
 
-    The input b/Q must be the *predicted* states saved by kalmanfilter (matching its b_kal/Q_kal buffers).
+    The input b/Q must be the *predicted* states saved by kalmanfilter (matching its b_store/Q_store buffers).
 
     The state dimension is fixed at dim_state = ntmax+(p+1)*J (as in kalmanfilter),
     layout [gamma(ntmax), alpha_{t+p},...,alpha_t] -- the gamma slots fill ntmax,
@@ -355,7 +353,6 @@ def EMalgorithm_LEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
                     family: str, max_iter: int = 50, tol: float = 1e-4) -> dict:
     """Main LEM EM algorithm
 
-    Corresponds to the reference EMalgorithm() of the LEM path
     Paper Eq(14-28): Laplace approximation + Kalman filter/smoother E-step
 
     Structure:
@@ -485,16 +482,16 @@ def EMalgorithm_LEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
                                     thetab, Theta, alphahat_em,
                                     P, ni, sigma2, lambmus)
 
-            # Bernoulli LEM: sigma2 is not updated (as in the reference LEM algorithm)
-            # Poisson LEM: sigma2 is updated (as in the reference LEM algorithm)
+            # Bernoulli LEM: sigma2 is not updated (as in the LEM algorithm of the paper)
+            # Poisson LEM: sigma2 is updated (as in the LEM algorithm of the paper)
             if family != "bernoulli":
                 sigma2 = sigma2_update_lem(gammahat_em, basis, basismatrix,
                                            thetamu, thetanu, thetab, thetac,
                                            Theta, alphahat_em,
                                            Sigmahat_em, Gammahat_em, covGammaAlpha_em,
                                            ni)
-                # Poisson divergence trap: positive feedback between sigma2 and HJ (on the same data the reference implementation dies outright
-                # because a matrix inverse on a singular argument raises there; the Python safe_solve protects against that failure point,
+                # Poisson divergence trap: positive feedback between sigma2 and HJ (a direct matrix inverse on a singular
+                # argument would raise here; safe_solve protects against that failure point,
                 # but another subset of seeds walks to the positive-feedback fixed point where sigma2/HJ explode -- the truth is sigma~1,
                 # so an estimate above 100 is clear divergence and is flagged diverged for the statistics side to drop (the old convention).
                 # Comparison instrumentation: deeply diverged seeds reach sigma 4e5-7e5, normal seeds stay at 0.9-1.3.
@@ -540,20 +537,20 @@ def EMalgorithm_LEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
                 dhat += dhat_j_vhat(j + 1, n, p, alphahat_em, Vhat_em) / HJ[j, j]
             try:
                 # Diagnostic: the raw condition number of Dphat -- a matrix inverse throws on a numerically singular matrix
-                # (and such a seed is then discarded); Python reproduces that rejection semantics with the condition number.
+                # (and such a seed is then discarded); the raw condition number is recorded below for diagnosis only.
                 try:
                     _c = float(np.linalg.cond(Dphat))
                     _DIAG_COND_DPHAT.append(_c)
                 except Exception:
                     pass
                 K_new = safe_solve(Dphat, dhat)
-                # Reference solution step:
+                # Closed-form solution step:
                 #   K_em = inv(Dphat_em) * dhat_em  -- without any stationarity check.
                 # A complex-root AR(2) solution (e.g. K=(1.42,-0.6), root modulus 0.775) is stationary yet has |K1|>1,
                 # which is exactly the shape of the old LEM K1 median of 1.42. The previous |K|<1 check rejected
                 # such legitimate solutions, K got stuck at 0.97 -> the alpha dynamics were wrong -> HJ2 collapsed
                 # (pilot: 52/100 seeds with HJ2<0.01). Numerical blow-ups are covered by the diverged detection
-                # (equivalent to the reference implementation discarding the failed seed; 93/100 rows in the old archive).
+                # (equivalent to discarding the failed seed; 93/100 rows in the old archive).
                 K = K_new
             except Exception:
                 pass
@@ -569,9 +566,9 @@ def EMalgorithm_LEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
             except np.linalg.LinAlgError:
                 M_reg = M_mat + 1e-6 * np.eye(nbasis)
                 eigvals, eigvecs = np.linalg.eigh(M_reg)
-            # Take the J largest eigenvalues and order them descending with the reference flip semantics (HJ[0]=largest):
+            # Take the J largest eigenvalues in descending order (HJ[0]=largest):
             # the ascending eigen-order is reversed for both the eigenvalues and the columns of the eigenvectors.
-            # Python previously skipped the flip (ascending order) -> the HJ components and Theta columns were swapped (the same bug as in VEM).
+            # Earlier revisions skipped the flip (ascending order) -> the HJ components and Theta columns were swapped (the same bug as in VEM).
             idx_top = np.argsort(eigvals)[-J:][::-1]
             HJ = np.diag(np.maximum(eigvals[idx_top], 1e-6))
             Theta_new = eigvecs[:, idx_top]

@@ -19,8 +19,8 @@ needed to share:
 No numeric constant, colour, limit, font size or layout constant of a figure lives here
 unless that figure shares it with another one; the per-figure numbers stay in the
 per-figure script so that "one figure = one file" holds for the numbers as well.
-All drawing code below is a verbatim move of the code that produced the figures shipped
-in the submission package; it must not be "improved".
+The drawing code below reproduces the figures shipped with this package; it must not
+be changed.
 
 The two output-directory options ``--fig-out`` / ``--tab-out`` exist so a check run can
 write into a scratch directory instead of the shipped ``output/`` tree; they do not
@@ -153,7 +153,7 @@ def smooth_domain(fig, sigma):
 
 
 def tile_panel(ax, values, rows, cols, title, cmap, vmin=None, vmax=None, smooth=None):
-    """One sea-ice map panel (Figures 8 and S7).
+    """One sea-ice map panel (Figures 8 and S8).
 
     Panel convention: the row index (=Lon) runs horizontally (51-270)
     and the column index (=Lat) runs vertically upwards (101-300).  matplotlib imshow
@@ -181,7 +181,7 @@ def tile_panel(ax, values, rows, cols, title, cmap, vmin=None, vmax=None, smooth
 def rebuild_basis(T):
     """Sea-ice spatial basis (with the first-column scaling) plus the station grid.
 
-    Used by the estimated-probability panels (Figure 8) and by the UQ surfaces (S7).
+    Used by the estimated-probability panels (Figure 8) and by the UQ surfaces (S8).
     """
     from models.basis_construction import (construct_spatial_basis,
                                            construct_temporal_basis)
@@ -207,14 +207,14 @@ CPUTIME_NTS = [200, 300, 400, 500, 600]
 
 
 def cpu_series(fam, T):
-    """Aggregate CPU time exactly like the original cpu_fig.
+    """Aggregate CPU time with the convention of Figures 3 and 4.
 
-    Convention (identical to the source script, must not be changed):
+    Convention (must not be changed):
       - for each (family, method, T, nt) take scalars['time'] over the 100 seeds;
       - skip the seeds with a non-empty error -- the slim table already stores that
         criterion as the `diverged` column (1 = error non-empty), so only rows with
         diverged==0 are kept;
-      - seeds whose time is NaN are excluded as well (the original t == t test);
+      - seeds whose time is NaN or infinite are excluded as well (via np.isfinite);
       - take the arithmetic mean; for method=='VEM' divide by 71.0 (the "single
         tuning-grid point" convention of the main text).
 
@@ -258,7 +258,7 @@ def cpu_figure(fam, series):
     return f
 
 
-# ==================== UQ colour scale (Figure S7) ====================
+# ==================== UQ colour scale (Figure S8) ====================
 # The colour scale is a range plus a colour map, decided by the two module-level
 # constants below; the UQ drawing code only reads them.  The default on disk is the
 # 1-8 + turbo combination settled in a previous round.

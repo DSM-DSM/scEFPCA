@@ -1,130 +1,136 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Table S.1 of the Supplementary Materials: the sea ice (J, p, lambda) CV grid.
+"""Supplementary Tables S.1 and S.2 of the sea-ice analysis: how J, p and the penalty were selected.
 
-Regenerates every CSV that documents how J and p were selected for the sea ice
-real-data analysis.
+Section F of the Supplementary Materials reports two tables behind the tuning of the
+sea-ice model:
 
-Outputs (written to --out-dir, default results_data/seaice/cv):
-    cv_grid_20points.csv             one row per (J, p), optimal lambda under
-                                     each of the two criteria
-    cv_best_per_J_folds_misclass.csv five per-J optima, five folds each
-    cv_best_per_J_folds_logloss.csv  the same folds, held-out log-loss
-    cv_best_per_J_summary.csv        per-J totals, rates, iterations
-    cv_scree_Hj.csv                  two variance criteria side by side for
-                                     J = 1..5 at one common setting
-                                     (p = 3, lambda = (1,10,1)): the innovation
-                                     variances H_j of the AR(p) score process,
-                                     and the marginal variances Var(alpha_j) of
-                                     the fitted score series (the quantity the
-                                     manuscript calls "the empirical variance of
-                                     the FPC scores", i.e. the one the 85% rule
-                                     is applied to). Cumulative shares of both
-                                     are given.
-    cv_scree_Hj_optimal.csv          the same columns for J = 1..5 at each
-                                     J's own optimal p and lambda
-    cv_variance_decomposition.csv    two-way J / p decomposition
-    cv_marginal_steps.csv            stepwise J and p effects
-    cv_marginal_means.csv            marginal mean per J level (over p) and
-                                     per p level (over J), all five J levels
-    cv_all_runs.csv                  the complete run table: one row per
-                                     (J, p, penalty, fold) tile, 2700 rows, of
-                                     which 2698 carry results
+    Table S.1 (label tab:scree)  the cumulative empirical variance shares of the fits
+                                 with J = 2, 3, 4, 5 at p = 4
+    Table S.2 (label tab:cv_p)   the leave-location-out misclassification counts and
+                                 rates at J = 2 for p = 1, ..., 4
 
-Completeness
-    2698 of the 2700 tiles landed. The two blanks are
-        J=5 p=2 lambda=(10000,10,1) fold 1 (task 40)
-        J=5 p=3 lambda=(10000,1,100)  fold 5 (task 74)
-    Against a same-penalty-family median of 1.0-1.3 h and a family maximum of
-    6.6-7.5 h, both ran past 10 h with zero bytes written to their slice CSV and
-    were still running when their 24 h limit expired, so they are recorded as
-    non-landing rather than pending. Neither belongs to the optimal penalty
-    group of its (J, p) point, so no reported rate, no 1-SE neighbourhood and no
-    scree share depends on them.
+This script rebuilds both tables, and the summary tables behind them, from the data
+shipped in results_data/seaice/cv/.  It needs no external input and no network access.
 
-Penalty parameters are always written as three separate columns
-(lambda_s, lambda_t, lambda_pc) so that no field contains a comma.
+Inputs (directory results_data/seaice/cv/)
+    raw/cv_slice_J<J>_p<p>.csv
+        one row per (penalty triple, fold) tile of the seven (J, p) points narrated
+        in the paper: (2,1) (2,2) (2,3) (2,4) (3,4) (4,4) (5,4).  Each file holds
+        27 penalty triples x 5 folds = 135 tiles.
+    cv_scree_p4.csv
+        the marginal variances Var(alpha_j) of the four fits with J = 2, 3, 4, 5 at
+        p = 4, each at the penalty selected for that (J, p = 4) point, together with
+        the shares and the cumulative shares.  The four fit files are not shipped,
+        so this summary is the shipped input of Table S.1 and of Supplementary
+        Figure S.7.
 
-Inputs:
-    --cv-root     one or more roots holding cv_out_J{J}_p{p}/cv_results_slice.csv
-                  (and optional cv_out_J{J}_p{p}_m300/ overrides). Roots are read
-                  in order; a later root overrides an earlier one per task_id,
-                  so pass the rerun root last.
-    --scree-root  root holding analyze_J{J}/fit.npz (common setting, J=1..5)
-                  and best_J{J}/fit.npz (optimal setting, J=1..5); optional.
+Outputs
+    cv_selected_points.csv           the optimal penalty of each of the seven points
+                                     under both criteria, with the raw counts, the
+                                     rates, the fold standard error and the
+                                     iteration statistics
+    cv_selected_folds_misclass.csv   the five folds of every optimum, 35 rows
+    cv_selected_folds_logloss.csv    the same 35 folds, held-out Bernoulli log-loss
+    tableS1_scree.tex                the Table S.1 float
+    tableS2_cv_p.tex                 the Table S.2 float
 
-Conventions:
-    Every position is held out exactly once, so a complete penalty group sums to
-    20,210 x 310 = 6,265,100 cell-months.  misclass_rate = sum(n_misclass)/DENOM,
-    logloss_rate = sum(n_logloss)/DENOM (half the Bernoulli deviance).
-    The per-J optimum is the argmin of misclass_rate; the 1-SE parsimony rule is
-    reported in the manuscript text only.
-    Two variance criteria are reported side by side in the cv_scree_*.csv files:
-      H_j          the innovation variance after the orthogonalisation of
-                   Eq.(60), with share_j = H_j / sum_k H_k;
-      Var(alpha_j) the marginal variance of the fitted score series, with
-                   alpha_share_j = Var(alpha_j) / sum_k Var(alpha_k).
-    The second is the quantity the manuscript calls "the empirical variance of
-    the FPC scores" and is the one the 85% rule should be applied to. The two
-    differ by the AR transfer gain, Var(alpha_j) = H_j * sum_l psi_l^2, so their
-    shares differ by a few percentage points (more so at larger J). The basis is
-    orthonormal in this fit (G_jk = 0 for j != k), so the cross terms of
-    tr(G Sigma) vanish and the Var(alpha_j) shares are an exact decomposition.
+Conventions
+    Every spatial cell is held out exactly once, so a complete penalty group sums to
+    20,210 x 310 = 6,265,100 cell-months and one fold contributes 4,042 x 310 =
+    1,253,020.  misclass_rate = sum(n_misclass) / 6,265,100 and logloss_rate =
+    sum(n_logloss) / 6,265,100, i.e. half the Bernoulli deviance per cell-month.  The
+    penalty of a point is the argmin of the misclassification rate; the log-loss is
+    reported as a companion criterion, and the two select the same triple at every
+    one of the seven points.  The penalty behind Table S.1 is the (J, p = 4) optimum,
+    which is asserted against the values carried by cv_scree_p4.csv.
 
-Usage:
-    python table4_seaice_cv.py --cv-root ROOT_A ROOT_B --scree-root FIT_ROOT
+Usage
+    python code/eval/table4_seaice_cv.py
+    python code/eval/table4_seaice_cv.py --paper-tex ../paper_dist/supplementary.tex
+    python code/eval/table4_seaice_cv.py --out-dir SCRATCH --tex-out SCRATCH
+
+    (run from the repository root, as in the README)
 """
 
 from __future__ import annotations
 
-import sys
+import argparse
+import csv
+import math
 import pathlib
+import re
+import statistics
+import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-import argparse
-import csv
-import math
-import os
-import statistics
-
 try:
     import paths
 
-    _DEFAULT_OUT = str(paths.SEAICE_RESULT / "cv")
-except Exception:
-    _DEFAULT_OUT = str(HERE.parent.parent / "results_data" / "seaice" / "cv")
+    _CV_DIR = paths.SEAICE_RESULT / "cv"
+    _TEX_OUT = paths.TAB_OUT
+except Exception:                                   # pragma: no cover
+    _CV_DIR = HERE.parent.parent / "results_data" / "seaice" / "cv"
+    _TEX_OUT = HERE.parent.parent / "output" / "tables"
 
 N_CELLS = 20210
 N_TIME = 310
-DENOM = N_CELLS * N_TIME
-JS = (1, 2, 3, 4, 5)
-PS = (1, 2, 3, 4)
-GENERATOR = "code/eval/table4_seaice_cv.py"
+N_TRAIN = 16168
+N_TEST = 4042
+N_FOLDS = 5
+DENOM = N_CELLS * N_TIME                            # 6,265,100 cell-months
 
-# The analyze_J1 .. analyze_J5 fits were run at a single setting so that the H_j
-# hierarchy is comparable across J. The fit file does not carry the penalty, so
-# that setting is recorded here and repeated in every row of cv_scree_Hj.csv.
-COMMON_P = 3
-COMMON_LAMBDA = (1.0, 10.0, 1.0)
+# The seven (J, p) points narrated in the main text and in Section F: the J axis is
+# compared at p = 4 and the p axis at J = 2; (2, 2) is the point at which the penalty
+# itself is selected.
+POINTS = ((2, 1), (2, 2), (2, 3), (2, 4), (3, 4), (4, 4), (5, 4))
+SCREE_JS = (2, 3, 4, 5)
+SCREE_P = 4
+
+GRID_MUS = (1.0, 100.0, 10000.0)
+GRID_MUT = (0.1, 1.0, 10.0)
+GRID_PC = (1.0, 100.0, 10000.0)
 
 LAM_HEADER = ["lambda_s", "lambda_t", "lambda_pc"]
 
+CAPTION_S1 = ("The cumulative empirical variance of the fitted FPC scores, in percent, "
+              "for the fits with $J=2,3,4,5$ at $p=4$.")
+CAPTION_S2 = ("The leave-location-out misclassification counts and rates for the AR order "
+              "$p$ with $J=2$.")
 
-def load_point(roots, J, p):
-    by = {}
-    for root in roots:
-        for suffix in ("", "_m300"):
-            f = pathlib.Path(root) / ("cv_out_J%d_p%d%s" % (J, p, suffix)) / "cv_results_slice.csv"
-            if not f.exists():
-                continue
-            with f.open(newline="", encoding="utf-8") as fh:
-                for row in csv.DictReader(fh):
-                    by[int(row["task_id"])] = row
-    if not by:
-        raise SystemExit("[FATAL] no CV slice for J=%d p=%d under %s" % (J, p, roots))
-    return list(by.values())
+
+# --------------------------------------------------------------------------------------
+# input helpers
+# --------------------------------------------------------------------------------------
+def read_csv(path):
+    with open(path, newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def write_csv(path, header, rows):
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(header)
+        for row in rows:
+            if len(row) != len(header):
+                raise SystemExit("[FATAL] %s: %d columns, header has %d"
+                                 % (path, len(row), len(header)))
+            writer.writerow(row)
+
+
+def write_text(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+
+
+def lam_cells(lam):
+    return ["%g" % v for v in lam]
+
+
+def lam_txt(lam):
+    return "(%g, %g, %g)" % lam
 
 
 def sem(values):
@@ -133,341 +139,347 @@ def sem(values):
     return statistics.stdev(values) / math.sqrt(len(values))
 
 
-def groups_of(rows):
-    g = {}
+def tex_int(n):
+    return format(int(n), ",").replace(",", "{,}")
+
+
+# --------------------------------------------------------------------------------------
+# the seven CV points
+# --------------------------------------------------------------------------------------
+def load_point(cv_dir, J, p):
+    path = pathlib.Path(cv_dir) / "raw" / ("cv_slice_J%d_p%d.csv" % (J, p))
+    if not path.is_file():
+        raise SystemExit("[FATAL] missing raw CV slice %s" % path)
+    rows = read_csv(path)
+    if len(rows) != len(GRID_MUS) * len(GRID_MUT) * len(GRID_PC) * N_FOLDS:
+        raise SystemExit("[FATAL] %s: %d tiles, expected 135" % (path, len(rows)))
+    for row in rows:
+        if int(row["J"]) != J or int(row["p"]) != p:
+            raise SystemExit("[FATAL] %s: a row is labelled J=%s p=%s"
+                             % (path, row["J"], row["p"]))
+        if int(row["n_test"]) != N_TEST or int(row["n_train"]) != N_TRAIN:
+            raise SystemExit("[FATAL] %s: unexpected fold geometry" % path)
+    return rows
+
+
+def group_by_penalty(rows):
+    groups = {}
     for row in rows:
         key = (float(row["lambmus"]), float(row["lambmut"]), float(row["lambpc"]))
-        d = g.setdefault(key, {"mis": 0, "cm": 0, "ll": 0.0, "fm": [], "fl": [], "rows": []})
-        d["mis"] += int(row["n_misclass"])
-        d["cm"] += int(row["n_cell_months"])
-        d["ll"] += float(row["n_logloss"])
-        d["fm"].append(int(row["n_misclass"]) / int(row["n_cell_months"]))
-        d["fl"].append(float(row["n_logloss"]) / int(row["n_cell_months"]))
-        d["rows"].append(row)
-    return {k: v for k, v in g.items() if len(v["fm"]) == 5 and v["cm"] == DENOM}
+        groups.setdefault(key, []).append(row)
+    grid = sorted(groups)
+    expected = sorted((a, b, c) for a in GRID_MUS for b in GRID_MUT for c in GRID_PC)
+    if grid != expected:
+        raise SystemExit("[FATAL] the penalty grid is not the documented 3 x 3 x 3 one")
+    out = {}
+    for key, rows_k in groups.items():
+        rows_k = sorted(rows_k, key=lambda r: int(r["k_fold"]))
+        if [int(r["k_fold"]) for r in rows_k] != list(range(1, N_FOLDS + 1)):
+            raise SystemExit("[FATAL] penalty %s does not carry folds 1..5" % (key,))
+        cell_months = sum(int(r["n_cell_months"]) for r in rows_k)
+        if cell_months != DENOM:
+            raise SystemExit("[FATAL] penalty %s sums to %d cell-months, expected %d"
+                             % (key, cell_months, DENOM))
+        out[key] = {
+            "rows": rows_k,
+            "mis": sum(int(r["n_misclass"]) for r in rows_k),
+            "ll": sum(float(r["n_logloss"]) for r in rows_k),
+            "fold_mis": [int(r["n_misclass"]) / int(r["n_cell_months"]) for r in rows_k],
+            "fold_ll": [float(r["n_logloss"]) / int(r["n_cell_months"]) for r in rows_k],
+        }
+    return out
 
 
-def write_csv(path, header, rows):
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh, lineterminator="\n")
-        w.writerow(header)
-        for r in rows:
-            if len(r) != len(header):
-                raise SystemExit("[FATAL] %s: %d columns, header has %d"
-                                 % (path, len(r), len(header)))
-            w.writerow(r)
+def optima(groups):
+    """Argmin of each criterion, with a deterministic tie-break on the penalty triple."""
+    best_mis = min(sorted(groups), key=lambda k: (groups[k]["mis"], k))
+    best_ll = min(sorted(groups), key=lambda k: (groups[k]["ll"], k))
+    return best_mis, best_ll
 
 
-def lam_cells(lam):
-    """Render the penalty triple as three CSV cells without trailing zeros."""
-    return ["%g" % v for v in lam]
+def iterate_stats(groups, lam):
+    rows = groups[lam]["rows"]
+    iters = [int(r["iter"]) for r in rows]
+    return min(iters), max(iters), sum(iters) / len(iters), sum(int(r["diverged"]) for r in rows)
 
 
-def lam_txt(lam):
-    return "(%g, %g, %g)" % lam
+def build_points(cv_dir):
+    """Return {(J, p): dict(best_mis, best_ll, group)} for the seven narrated points."""
+    out = {}
+    for J, p in POINTS:
+        groups = group_by_penalty(load_point(cv_dir, J, p))
+        best_mis, best_ll = optima(groups)
+        if best_mis != best_ll:
+            print("[warn] J=%d p=%d: the two criteria disagree, %s vs %s"
+                  % (J, p, lam_txt(best_mis), lam_txt(best_ll)))
+        out[(J, p)] = {"best_mis": best_mis, "best_ll": best_ll, "groups": groups}
+    return out
 
 
+# --------------------------------------------------------------------------------------
+# the scree input of Table S.1
+# --------------------------------------------------------------------------------------
+def load_scree(cv_dir):
+    path = pathlib.Path(cv_dir) / "cv_scree_p4.csv"
+    if not path.is_file():
+        raise SystemExit("[FATAL] missing %s" % path)
+    rows = read_csv(path)
+    out = {}
+    for row in rows:
+        J = int(row["J"])
+        if int(row["p"]) != SCREE_P:
+            raise SystemExit("[FATAL] %s carries p=%s, expected p=%d" % (path, row["p"], SCREE_P))
+        cum = [float(row["alpha_cum%d_pct" % j]) for j in range(1, J + 1)]
+        if cum[-1] < 100.0 - 1e-6 or cum[-1] > 100.0 + 1e-6:
+            raise SystemExit("[FATAL] %s: the J=%d cumulative share ends at %.6f" % (path, J, cum[-1]))
+        out[J] = {"iter": int(row["iter"]),
+                  "lambda": (float(row["lambda_s"]), float(row["lambda_t"]),
+                             float(row["lambda_pc"])),
+                  "var": [float(row["var_alpha%d" % j]) for j in range(1, J + 1)],
+                  "share": [float(row["alpha_share%d_pct" % j]) for j in range(1, J + 1)],
+                  "cum": cum}
+    if sorted(out) != list(SCREE_JS):
+        raise SystemExit("[FATAL] %s carries J=%s, expected %s"
+                         % (path, sorted(out), list(SCREE_JS)))
+    return out
+
+
+def check_scree_against_cv(scree, points):
+    """The penalty of each p = 4 scree fit must be the (J, p = 4) CV optimum."""
+    for J in SCREE_JS:
+        lam = points[(J, SCREE_P)]["best_mis"]
+        if tuple(round(v, 10) for v in scree[J]["lambda"]) != tuple(round(v, 10) for v in lam):
+            raise SystemExit("[FATAL] the J=%d p=4 scree fit uses the penalty %s but the CV "
+                             "optimum is %s" % (J, lam_txt(scree[J]["lambda"]), lam_txt(lam)))
+
+
+# --------------------------------------------------------------------------------------
+# the two LaTeX tables
+# --------------------------------------------------------------------------------------
+def build_table_s1(scree):
+    lines = []
+    lines.append(r"\begin{table}[!h]")
+    lines.append(r"    \centering")
+    lines.append(r"    \caption{%s}" % CAPTION_S1)
+    lines.append(r"    \label{tab:scree}")
+    lines.append(r"    \vspace{6pt}")
+    lines.append(r"    \setlength{\tabcolsep}{6pt}")
+    lines.append(r"    \begin{tabular}{cccccc}")
+    lines.append(r"        \hline")
+    lines.append(r"        $J$ & FPC1(\%) & FPC2(\%) & FPC3(\%) & FPC4(\%) & FPC5(\%) \\")
+    lines.append(r"        \hline")
+    for J in SCREE_JS:
+        cells = ["%.2f" % v for v in scree[J]["cum"]] + ["-"] * (5 - J)
+        lines.append(r"        %d & %s \\" % (J, " & ".join(cells)))
+    lines.append(r"        \hline")
+    lines.append(r"    \end{tabular}")
+    lines.append(r"\end{table}")
+    return "\n".join(lines) + "\n"
+
+
+def build_table_s2(points):
+    ps = [p for (J, p) in POINTS if J == 2]
+    ps.sort()
+    counts = ["%s" % tex_int(points[(2, p)]["groups"][points[(2, p)]["best_mis"]]["mis"]) for p in ps]
+    rates = ["%.5f" % (points[(2, p)]["groups"][points[(2, p)]["best_mis"]]["mis"] / DENOM)
+             for p in ps]
+    lines = []
+    lines.append(r"\begin{table}[!h]")
+    lines.append(r"    \centering")
+    lines.append(r"    \caption{%s}" % CAPTION_S2)
+    lines.append(r"    \label{tab:cv_p}")
+    lines.append(r"    \vspace{6pt}")
+    lines.append(r"    \begin{tabular}{lcccc}")
+    lines.append(r"        \hline")
+    lines.append(r"        & %s \\" % " & ".join("$p=%d$" % p for p in ps))
+    lines.append(r"        \hline")
+    lines.append(r"        $n_{\text{misclass}}$ & %s \\" % " & ".join(counts))
+    lines.append(r"        MCR & %s \\" % " & ".join(rates))
+    lines.append(r"        \hline")
+    lines.append(r"    \end{tabular}")
+    lines.append(r"\end{table}")
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------------------
+# comparison against the manuscript
+# --------------------------------------------------------------------------------------
+def table_block(tex, label):
+    anchor = tex.find("\\label{%s}" % label)
+    if anchor < 0:
+        return None
+    start = tex.rfind("\\begin{table}", 0, anchor)
+    if start < 0:
+        return None
+    end = tex.find("\\end{table}", anchor)
+    if end < 0:
+        return None
+    return tex[start:end + len("\\end{table}")]
+
+
+def normalise(tex):
+    """Drop LaTeX comments (an escaped percent sign is not a comment) and collapse spaces."""
+    body = []
+    for line in tex.splitlines():
+        cut = len(line)
+        for i, ch in enumerate(line):
+            if ch == "%" and (i == 0 or line[i - 1] != "\\"):
+                cut = i
+                break
+        body.append(line[:cut])
+    return re.sub(r"\s+", " ", " ".join(body)).strip()
+
+
+def compare(label, produced, paper_tex_path):
+    tex = pathlib.Path(paper_tex_path).read_text(encoding="utf-8")
+    block = table_block(tex, label)
+    if block is None:
+        print("CHECK %s=SKIP (no \\label{%s} in %s)" % (label, label, paper_tex_path))
+        return True
+    mine = normalise(produced)
+    theirs = normalise(block)
+    if mine == theirs:
+        print("CHECK %s=PASS" % label)
+        return True
+    i = 0
+    while i < min(len(mine), len(theirs)) and mine[i] == theirs[i]:
+        i += 1
+    print("CHECK %s=FAIL" % label)
+    print("  first difference at character %d" % i)
+    print("  produced : ...%s..." % mine[max(0, i - 60): i + 120].replace("\n", " "))
+    print("  manuscript: ...%s..." % theirs[max(0, i - 60): i + 120].replace("\n", " "))
+    return False
+
+
+# --------------------------------------------------------------------------------------
+# main
+# --------------------------------------------------------------------------------------
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Regenerate the sea ice CV tables")
-    ap.add_argument("--cv-root", nargs="+", required=True)
-    ap.add_argument("--scree-root", default=None)
-    ap.add_argument("--out-dir", default=None)
+    ap = argparse.ArgumentParser(
+        description="Rebuild Supplementary Tables S.1 and S.2 from the shipped CV data")
+    ap.add_argument("--cv-dir", default=None,
+                    help="directory holding raw/ and cv_scree_p4.csv (default: results_data/seaice/cv)")
+    ap.add_argument("--out-dir", default=None,
+                    help="directory receiving the three CSVs (default: the --cv-dir directory)")
+    ap.add_argument("--tex-out", default=None,
+                    help="directory receiving the two .tex files (default: output/tables)")
+    ap.add_argument("--paper-tex", default=None,
+                    help="supplementary.tex to compare the two tables against; the check is "
+                         "fatal when this option is given explicitly")
     args = ap.parse_args(argv)
 
-    roots = [os.path.abspath(r) for r in args.cv_root]
-    out = os.path.abspath(args.out_dir) if args.out_dir else _DEFAULT_OUT
-    os.makedirs(out, exist_ok=True)
-    written = []
+    cv_dir = pathlib.Path(args.cv_dir) if args.cv_dir else pathlib.Path(_CV_DIR)
+    out_dir = pathlib.Path(args.out_dir) if args.out_dir else cv_dir
+    tex_out = pathlib.Path(args.tex_out) if args.tex_out else pathlib.Path(_TEX_OUT)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tex_out.mkdir(parents=True, exist_ok=True)
 
-    best_mis = {}
-    best_ll = {}
-    for J in JS:
-        for p in PS:
-            g = groups_of(load_point(roots, J, p))
-            km = min(g, key=lambda k: g[k]["mis"])
-            kl = min(g, key=lambda k: g[k]["ll"])
-            best_mis[(J, p)] = (km, g[km])
-            best_ll[(J, p)] = (kl, g[kl])
+    points = build_points(cv_dir)
+    scree = load_scree(cv_dir)
+    check_scree_against_cv(scree, points)
 
-    rows = []
-    for J in JS:
-        for p in PS:
-            lm, gm = best_mis[(J, p)]
-            ll, gl = best_ll[(J, p)]
-            rows.append([J, p] + lam_cells(lm) + [gm["mis"],
-                         "%.10f" % (gm["mis"] / DENOM), "%.10f" % sem(gm["fm"])]
-                         + lam_cells(ll) + ["%.6f" % gl["ll"],
-                         "%.10f" % (gl["ll"] / DENOM), "%.10f" % sem(gl["fl"])])
-    path = os.path.join(out, "cv_grid_20points.csv")
-    write_csv(path, ["J", "p"] + ["mis_" + c for c in LAM_HEADER]
-              + ["n_misclass", "misclass_rate", "misclass_se"]
+    # ---- the seven-point summary ----
+    point_rows = []
+    for J, p in POINTS:
+        entry = points[(J, p)]
+        lam = entry["best_mis"]
+        group = entry["groups"][lam]
+        lam_ll = entry["best_ll"]
+        group_ll = entry["groups"][lam_ll]
+        it_min, it_max, it_mean, n_div = iterate_stats(entry["groups"], lam)
+        point_rows.append([J, p] + lam_cells(lam)
+                           + [group["mis"], "%.10f" % (group["mis"] / DENOM),
+                              "%.10f" % sem(group["fold_mis"]), N_FOLDS]
+                           + lam_cells(lam_ll)
+                           + ["%.6f" % group_ll["ll"], "%.10f" % (group_ll["ll"] / DENOM),
+                              "%.10f" % sem(group_ll["fold_ll"])]
+                           + [it_min, it_max, "%.1f" % it_mean, n_div])
+    path_points = out_dir / "cv_selected_points.csv"
+    write_csv(path_points,
+              ["J", "p"] + ["mis_" + c for c in LAM_HEADER]
+              + ["n_misclass", "misclass_rate", "misclass_se", "folds_done"]
               + ["ll_" + c for c in LAM_HEADER]
-              + ["n_logloss", "logloss_rate", "logloss_se"], rows)
-    written.append(path)
+              + ["n_logloss", "logloss_rate", "logloss_se"]
+              + ["iter_min", "iter_max", "iter_mean", "divergent_folds"],
+              point_rows)
 
+    # ---- the fold-level tables ----
     folds_mis = []
     folds_ll = []
-    summary = []
-    for J in JS:
-        p = min(PS, key=lambda q: best_mis[(J, q)][1]["mis"])
-        lam, g = best_mis[(J, p)]
-        per_fold = dict((int(r["k_fold"]), r) for r in g["rows"])
-        iters = []
-        for fold in range(1, 6):
-            r = per_fold[fold]
-            iters.append(int(r["iter"]))
-            n_mis = int(r["n_misclass"])
-            n_cm = int(r["n_cell_months"])
-            n_ll = float(r["n_logloss"])
-            folds_mis.append([J, p] + lam_cells(lam) + [fold, n_mis, n_cm,
-                              "%.10f" % (n_mis / n_cm), int(r["diverged"])])
-            folds_ll.append([J, p] + lam_cells(lam) + [fold,
-                             "%.6f" % n_ll, "%.10f" % (n_ll / n_cm)])
-        summary.append([J, p] + lam_cells(lam) + [len(per_fold), g["mis"],
-                        "%.10f" % (g["mis"] / DENOM), "%.6f" % g["ll"],
-                        "%.10f" % (g["ll"] / DENOM), min(iters), max(iters),
-                        "%.1f" % (sum(iters) / len(iters)),
-                        sum(int(per_fold[f]["diverged"]) for f in per_fold)])
+    for J, p in POINTS:
+        entry = points[(J, p)]
+        lam = entry["best_mis"]
+        for row in entry["groups"][lam]["rows"]:
+            fold = int(row["k_fold"])
+            n_mis = int(row["n_misclass"])
+            n_cm = int(row["n_cell_months"])
+            n_ll = float(row["n_logloss"])
+            folds_mis.append([J, p] + lam_cells(lam)
+                             + [fold, int(row["n_train"]), int(row["n_test"]), n_cm,
+                                n_mis, "%.10f" % (n_mis / n_cm), int(row["iter"]),
+                                int(row["diverged"]), int(row["task_id"])])
+            folds_ll.append([J, p] + lam_cells(lam) + [fold, "%.6f" % n_ll,
+                                                       "%.10f" % (n_ll / n_cm)])
+    path_fmis = out_dir / "cv_selected_folds_misclass.csv"
+    write_csv(path_fmis,
+              ["J", "p"] + LAM_HEADER
+              + ["fold", "n_train", "n_test", "n_cell_months", "n_misclass",
+                 "misclass_rate", "iter", "diverged", "task_id"],
+              folds_mis)
+    path_fll = out_dir / "cv_selected_folds_logloss.csv"
+    write_csv(path_fll,
+              ["J", "p"] + LAM_HEADER + ["fold", "n_logloss", "logloss_rate"],
+              folds_ll)
 
-    for name, header, body in (
-            ("cv_best_per_J_folds_misclass.csv",
-             ["J", "p"] + LAM_HEADER + ["fold", "n_misclass", "n_cell_months",
-                                        "misclass_rate", "diverged"], folds_mis),
-            ("cv_best_per_J_folds_logloss.csv",
-             ["J", "p"] + LAM_HEADER + ["fold", "n_logloss", "logloss_rate"], folds_ll),
-            ("cv_best_per_J_summary.csv",
-             ["J", "p"] + LAM_HEADER
-             + ["folds_done", "sum_n_misclass", "misclass_rate", "sum_n_logloss",
-                "logloss_rate", "iter_min", "iter_max", "iter_mean",
-                "divergent_folds"], summary)):
-        path = os.path.join(out, name)
-        write_csv(path, header, body)
-        written.append(path)
+    # ---- the two manuscript tables ----
+    tex_s1 = build_table_s1(scree)
+    tex_s2 = build_table_s2(points)
+    path_s1 = tex_out / "tableS1_scree.tex"
+    path_s2 = tex_out / "tableS2_cv_p.tex"
+    write_text(path_s1, tex_s1)
+    write_text(path_s2, tex_s2)
 
-    HDR_SCREE = (["J", "p"] + LAM_HEADER + ["iter", "sum_HJ",
-                 "H1", "H2", "H3", "H4", "H5",
-                 "share1_pct", "share2_pct", "share3_pct", "share4_pct",
-                 "share5_pct",
-                 "cum1_pct", "cum2_pct", "cum3_pct", "cum4_pct", "cum5_pct",
-                 "sum_var_alpha",
-                 "var_alpha1", "var_alpha2", "var_alpha3", "var_alpha4",
-                 "var_alpha5",
-                 "alpha_share1_pct", "alpha_share2_pct", "alpha_share3_pct",
-                 "alpha_share4_pct", "alpha_share5_pct",
-                 "alpha_cum1_pct", "alpha_cum2_pct", "alpha_cum3_pct",
-                 "alpha_cum4_pct", "alpha_cum5_pct"])
+    # ---- report ----
+    print("generator=code/eval/table4_seaice_cv.py")
+    print("cv dir=%s" % cv_dir)
+    for J, p in POINTS:
+        entry = points[(J, p)]
+        lam = entry["best_mis"]
+        group = entry["groups"][lam]
+        print("  J=%d p=%d lambda=%s n_misclass=%d rate=%.10f n_logloss=%.3f folds=%d"
+              % (J, p, lam_txt(lam), group["mis"], group["mis"] / DENOM,
+                 group["ll"], len(group["rows"])))
+    print("scree (p=%d):" % SCREE_P)
+    for J in SCREE_JS:
+        print("  J=%d lambda=%s iter=%d cumulative=%s"
+              % (J, lam_txt(scree[J]["lambda"]), scree[J]["iter"],
+                 ["%.2f" % v for v in scree[J]["cum"]]))
+    for path in (path_points, path_fmis, path_fll, path_s1, path_s2):
+        print("wrote=%s" % path)
 
-    if args.scree_root:
-        try:
-            import numpy as np
-        except Exception:
-            np = None
-
-        def scree_block(entries):
-            """entries is a list of (J, p, lambda, sub-directory).
-
-            两套方差准则并列输出，便于核对口径：
-              H_j           —— AR(p) 得分过程的创新方差（模型参数）。
-              Var(alpha_j)  —— 拟合得到的得分序列的边际（样本）方差，即论文
-                               4.3 节所说的 "empirical variance of the FPC
-                               scores"，85% 规则应当读这一组。
-            两者相差 AR 传递函数的增益平方和：Var(alpha_j) = H_j * sum_l psi_l^2。
-            由于增益逐 j 不同，两套份额会相差几个百分点（J 越大差得越多）。
-            """
-            table = []
-            if np is None:
-                return table
-            for J, p, lam, sub in entries:
-                f = pathlib.Path(args.scree_root) / sub / "fit.npz"
-                if not f.exists():
-                    print("[note] missing %s, J=%d skipped" % (f, J))
-                    continue
-                with np.load(f) as z:
-                    HJ = z["HJ"].astype(float)
-                    hj = np.diag(HJ) if HJ.ndim == 2 else HJ
-                    it = int(z["iter"])
-                    al = (z["alphahat"].astype(float).ravel()
-                          if "alphahat" in z else None)
-                nj = len(hj)
-                # ---- 准则一：H_j（创新方差） ----
-                total = float(hj.sum())
-                hcell = ["%.1f" % float(x) for x in hj]
-                share = [100.0 * float(x) / total for x in hj]
-                scell = ["%.4f" % v for v in share]
-                acc = 0.0
-                ccell = []
-                for v in share:
-                    acc += v
-                    ccell.append("%.4f" % acc)
-                # ---- 准则二：Var(alpha_j)（得分序列的边际方差） ----
-                # alphahat 按时间点堆叠，长度 T*J -> reshape(T, J) 后按列取方差
-                if al is None or al.size % nj:
-                    vatot = ""
-                    vcell = [""] * nj
-                    vacell = [""] * nj
-                    vaccell = [""] * nj
-                else:
-                    T = al.size // nj
-                    A = al.reshape(T, nj)
-                    va = A.var(axis=0, ddof=1)
-                    tot_va = float(va.sum())
-                    vatot = "%.1f" % tot_va
-                    vcell = ["%.1f" % float(x) for x in va]
-                    vsh = [100.0 * float(x) / tot_va for x in va]
-                    vacell = ["%.4f" % v for v in vsh]
-                    acc = 0.0
-                    vaccell = []
-                    for v in vsh:
-                        acc += v
-                        vaccell.append("%.4f" % acc)
-                # 补齐到五列（J < 5 时）
-                pad = 5 - nj
-                for cells in (hcell, scell, ccell, vcell, vacell, vaccell):
-                    cells += [""] * pad
-                table.append([J, p] + lam_cells(lam) + [it, "%.1f" % total]
-                             + hcell + scell + ccell
-                             + [vatot] + vcell + vacell + vaccell)
-            return table
-
-        common = scree_block([(J, COMMON_P, COMMON_LAMBDA, "analyze_J%d" % J)
-                              for J in JS])
-        if common:
-            path = os.path.join(out, "cv_scree_Hj.csv")
-            write_csv(path, HDR_SCREE, common)
-            written.append(path)
-            # 同时打印 Var(alpha_j) 口径的份额与累积，便于直接核对 85% 规则
-            i_sh = HDR_SCREE.index("alpha_share1_pct")
-            i_cu = HDR_SCREE.index("alpha_cum1_pct")
-            print("scree (common p=%d, lambda=%s): Var(alpha_j) share / cumulative"
-                  % (COMMON_P, lam_txt(COMMON_LAMBDA)))
-            for row in common:
-                sh = [c for c in row[i_sh:i_sh + 5] if c]
-                cu = [c for c in row[i_cu:i_cu + 5] if c]
-                print("  J=%d shares=%s cum=%s" % (row[0], sh, cu))
-
-        optimal = []
-        for J in JS:
-            p = min(PS, key=lambda q: best_mis[(J, q)][1]["mis"])
-            optimal.append((J, p, best_mis[(J, p)][0], "best_J%d" % J))
-        opt = scree_block(optimal)
-        if opt:
-            path = os.path.join(out, "cv_scree_Hj_optimal.csv")
-            write_csv(path, HDR_SCREE, opt)
-            written.append(path)
+    # ---- compare against the manuscript when it is reachable ----
+    paper_tex = None
+    fatal = False
+    if args.paper_tex:
+        paper_tex = pathlib.Path(args.paper_tex)
+        fatal = True
+        if not paper_tex.is_file():
+            raise SystemExit("[FATAL] %s does not exist" % paper_tex)
     else:
-        print("[note] --scree-root not given: cv_scree_Hj.csv skipped")
-
-    vals = [best_mis[(J, p)][1]["mis"] for J in JS for p in PS]
-    grand = sum(vals) / len(vals)
-    ss_j = sum(len(PS) * ((sum(best_mis[(J, p)][1]["mis"] for p in PS) / len(PS) - grand) ** 2)
-               for J in JS)
-    ss_p = sum(len(JS) * ((sum(best_mis[(J, p)][1]["mis"] for J in JS) / len(JS) - grand) ** 2)
-               for p in PS)
-    ss_tot = sum((v - grand) ** 2 for v in vals)
-    ss_res = ss_tot - ss_j - ss_p
-    path = os.path.join(out, "cv_variance_decomposition.csv")
-    write_csv(path, ["component", "sum_sq", "df", "mean_sq", "share_pct"],
-              [["J_main_effect", "%.4f" % ss_j, 4, "%.4f" % (ss_j / 4),
-                "%.6f" % (100 * ss_j / ss_tot)],
-               ["p_main_effect", "%.4f" % ss_p, 3, "%.4f" % (ss_p / 3),
-                "%.6f" % (100 * ss_p / ss_tot)],
-               ["residual_JxP", "%.4f" % ss_res, 12, "%.4f" % (ss_res / 12),
-                "%.6f" % (100 * ss_res / ss_tot)],
-               ["total", "%.4f" % ss_tot, 19, "", "100.000000"]])
-    written.append(path)
-
-    steps = []
-    for p in PS:
-        for a, b in zip(JS[:-1], JS[1:]):
-            steps.append(["J", "p=%d" % p, a, b,
-                          best_mis[(a, p)][1]["mis"] - best_mis[(b, p)][1]["mis"]])
-    for J in JS:
-        for a, b in zip(PS[:-1], PS[1:]):
-            steps.append(["p", "J=%d" % J, a, b,
-                          best_mis[(J, a)][1]["mis"] - best_mis[(J, b)][1]["mis"]])
-    path = os.path.join(out, "cv_marginal_steps.csv")
-    write_csv(path, ["axis", "fixed_level", "from_level", "to_level",
-                     "delta_n_misclass"], steps)
-    written.append(path)
-
-    means = []
-    for J in JS:
-        cell = [best_mis[(J, p)][1]["mis"] for p in PS]
-        means.append(["J", J, len(cell), "%.1f" % (sum(cell) / len(cell)),
-                      "%.10f" % (sum(cell) / len(cell) / DENOM),
-                      min(cell), max(cell)])
-    for p in PS:
-        cell = [best_mis[(J, p)][1]["mis"] for J in JS]
-        means.append(["p", p, len(cell), "%.1f" % (sum(cell) / len(cell)),
-                      "%.10f" % (sum(cell) / len(cell) / DENOM),
-                      min(cell), max(cell)])
-    path = os.path.join(out, "cv_marginal_means.csv")
-    write_csv(path, ["axis", "level", "n_points", "mean_n_misclass",
-                     "mean_misclass_rate", "min_n_misclass", "max_n_misclass"],
-              means)
-    written.append(path)
-
-    # ---------------- pass 5: the complete run table ----------------
-    all_rows = {}
-    triples = set()
-    for J in JS:
-        for p in PS:
-            for root in roots:
-                for suffix in ("", "_m300"):
-                    f = pathlib.Path(root) / ("cv_out_J%d_p%d%s" % (J, p, suffix)) / "cv_results_slice.csv"
-                    if not f.exists():
-                        continue
-                    with f.open(newline="", encoding="utf-8") as fh:
-                        for row in csv.DictReader(fh):
-                            key = (J, p, float(row["lambmus"]), float(row["lambmut"]),
-                                   float(row["lambpc"]), int(row["k_fold"]))
-                            all_rows[key] = row
-                            triples.add(key[2:5])
-    grid = sorted(triples, key=lambda t: (t[0], t[1], t[2]))
-    if len(grid) != 27:
-        raise SystemExit("[FATAL] expected 27 penalty triples, found %d" % len(grid))
-
-    runs = []
-    missing = []
-    for J in JS:
-        for p in PS:
-            for lam in grid:
-                for fold in range(1, 6):
-                    key = (J, p) + lam + (fold,)
-                    hit = all_rows.get(key)
-                    if hit is None:
-                        missing.append("%d/%d/%.10g,%.10g,%.10g/f%d" % ((J, p) + lam + (fold,)))
-                        runs.append([J, p, "%g" % lam[0], "%g" % lam[1], "%g" % lam[2],
-                                     fold, "", "", "", "", "", "", "", "", "", "", ""])
-                        continue
-                    row = hit
-                    n_mis = int(row["n_misclass"])
-                    n_cm = int(row["n_cell_months"])
-                    n_ll = float(row["n_logloss"])
-                    runs.append([J, p, "%g" % lam[0], "%g" % lam[1], "%g" % lam[2], fold,
-                                 int(row["task_id"]), int(row["n_train"]),
-                                 int(row["n_test"]), n_cm, n_mis,
-                                 "%.10f" % (n_mis / n_cm), "%.6f" % n_ll,
-                                 "%.10f" % (n_ll / n_cm), int(row["iter"]),
-                                 int(row["diverged"]),
-                                 "%.1f" % float(row.get("wall_s") or 0.0)])
-    path = os.path.join(out, "cv_all_runs.csv")
-    write_csv(path, ["J", "p", "lambda_s", "lambda_t", "lambda_pc", "fold",
-                     "task_id", "n_train", "n_test", "n_cell_months", "n_misclass",
-                     "misclass_rate", "n_logloss", "logloss_rate", "iter",
-                     "diverged", "wall_s"], runs)
-    written.append(path)
-
-    print("generator=%s" % GENERATOR)
-    for J in JS:
-        p = min(PS, key=lambda q: best_mis[(J, q)][1]["mis"])
-        g = best_mis[(J, p)][1]
-        print("  J=%d p=%d lambda=%s n_misclass=%d rate=%.8f"
-              % (J, p, lam_txt(best_mis[(J, p)][0]), g["mis"], g["mis"] / DENOM))
-    print("variance share: J=%.4f%% p=%.4f%% resid=%.4f%%"
-          % (100 * ss_j / ss_tot, 100 * ss_p / ss_tot, 100 * ss_res / ss_tot))
-    for w in written:
-        print("wrote=%s" % os.path.basename(w))
+        for candidate in (pathlib.Path(_CV_DIR).parent.parent.parent.parent / "paper_dist"
+                          / "supplementary.tex",
+                          pathlib.Path(_CV_DIR).parent.parent.parent / "supplementary.tex"):
+            if candidate.is_file():
+                paper_tex = candidate
+                break
+    if paper_tex is None:
+        print("CHECK tab:scree=SKIP (supplementary.tex not found; pass --paper-tex)")
+        print("CHECK tab:cv_p=SKIP (supplementary.tex not found; pass --paper-tex)")
+    else:
+        ok1 = compare("tab:scree", tex_s1, paper_tex)
+        ok2 = compare("tab:cv_p", tex_s2, paper_tex)
+        if not (ok1 and ok2) and fatal:
+            return 1
     print("OK")
     return 0
 

@@ -6,7 +6,7 @@ Self-contained Python implementation of the sEFPC EM algorithm, organized functi
 The four settings are unified into one framework:
 - Bernoulli-VEM, Bernoulli-LEM, Poisson-VEM, Poisson-LEM
 
-Paper reference: Shen et al. (JASA)
+Paper: Shen et al. (JASA)
 """
 
 import os
@@ -74,7 +74,7 @@ class EMBridgeBase:
             # The LEM convergence semantics are hard-coded:
             #   Maxiter = 50, EM convergence tolerance = 0.05 (criterion = relative change of gamma).
             # Unlike VEM (100/0.005), the max_iter/tol passed in by the caller have no effect.
-            # SEFPC_LEM_MAXITER can override the iteration cap (monitoring / certified re-runs only; the default 50 keeps the original semantics).
+            # SEFPC_LEM_MAXITER can override the iteration cap (monitoring / certified re-runs only; the default 50 keeps the standard semantics).
             _mi = int(os.environ.get('SEFPC_LEM_MAXITER', '50'))
             return EMalgorithm_LEM(z, basis, basismatrix, P, Pt, ni,
                                    gamma0, HJ0,

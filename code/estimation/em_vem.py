@@ -26,7 +26,6 @@ def update_gamma_vem(mean_gamma: np.ndarray, var_gamma: np.ndarray,
                      sigma2: float, ni: np.ndarray, n: int,
                      family: str) -> tuple:
     """VEM E-step: update the mean and the variance of gamma
-    Corresponds to the reference update_gamma()
     Paper Eq(29-33)
 
     Formula:
@@ -70,7 +69,7 @@ def update_alpha_vem(mean_alpha: np.ndarray, var_alpha: np.ndarray,
         hi = min(p, n-w)     highest lag of the future equations (later equations do not exist when t'>n-p)
     For the own conditional equation (b) part (only when w>=p+1) the forward sum runs over the full range l=1..p (the paper's I{t'>=p+1} term).
 
-    2026-10-05 (R8-04 option A + R9-01): previously the reference two-branch form was reproduced literally, with the "=+" assignment-overwrite
+    2026-10-05 (R8-04 option A + R9-01): previously the two-branch form was written out literally, with the "=+" assignment-overwrite
     bug, l starting at 1 (no lower truncation) and no upper truncation; it is now an exact [lo, hi] truncated accumulation
     that agrees term by term with the unified formula of the paper. The zero-padding convention is no longer needed (all indices fall in [1, n]).
     """
@@ -135,7 +134,6 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
                     lambmus: float, lambmut: float, lambpc: float,
                     family: str, max_iter: int = 50, tol: float = 1e-4) -> dict:
     """Main VEM EM algorithm
-    Corresponds to the reference EMalgorithm() of the VEM path
 
     Structure:
     - outer loop: EM iterations (until max_iter or convergence)
@@ -163,8 +161,8 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
     seq_criteria = []
     seq_K = []
     seq_HJ = []
-    seq_estep = []       # number of E-step iterations of each outer round (diagnostic: the reference should always use 2 under Poisson)
-    seq_elbo = []        # final ELBO of the E-step of each outer round (diagnostic: it should be strongly negative under Poisson)
+    seq_estep = []       # number of E-step iterations of each outer round (diagnostic)
+    seq_elbo = []        # final ELBO of the E-step of each outer round (diagnostic)
 
     diverged = False
     criteria = 1.0
@@ -177,12 +175,12 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
 
         # ============================
         # E-step: iterative CAVI (ELBO convergence)
-        # Reproduces the reference E-step convergence test:
-        #   ELBO_Estep starts at 1.0; criteria = |ELBO-ELBO_old|/ELBO_old with no guard.
-        # Under Poisson the ELBO is always strongly negative (about -N, N=sum(ni)), so from the second iteration on the denominator is negative
-        # -> criteria is negative -> while(criteria > 0.005) exits at once, so the E-step really iterates only twice.
-        # Python previously added an elbo_old>0 guard and an initial value of 0.0, which ran the full 100 E-step iterations
-        # and over-iterated mean_gamma/mean_alpha (diverging from the reference).
+        # Convergence test:
+        #   elbo starts at 1.0; criteria = |elbo - elbo_old| / elbo_old, with no sign guard on the
+        #   denominator (a zero denominator falls back to criteria = 1.0 below). The loop stops as soon as
+        #   criteria <= 0.005.
+        # Earlier revisions added an elbo_old > 0 guard and an initial value of 0.0, which ran the full 100
+        # E-step iterations and over-iterated mean_gamma/mean_alpha.
         # ============================
         criteria_e = 1.0
         iter_e = 0
@@ -222,10 +220,10 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
                 sigma2, ni, n, K, np.diag(HJ))
 
             # Compute the ELBO (paper Eq(44))
-            # E[log p(z|gamma)] -- matching the reference ELBO terms:
+            # E[log p(z|gamma)] -- the ELBO terms:
             # both families use the Jaakkola-Jordan style approximation 0.5x+0.125x^2+0.125v.
             # (the same rough expression is used for Poisson as well; the ELBO only affects the number of E-step iterations;
-            #  Python previously used the "exact" exp(m+v/2) form for Poisson, so the E-step stopped at a different point)
+            #  earlier revisions used the "exact" exp(m+v/2) form for Poisson, so the E-step stopped at a different point)
             Elogpgaz = np.dot(z, mean_gamma) - np.sum(
                 0.5 * mean_gamma + 0.125 * mean_gamma**2 + 0.125 * var_gamma)
 
@@ -262,9 +260,9 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
 
             elbo = Elogpgaz - Eloggamma - Elogalpha
 
-            # The unguarded division of the reference algorithm: with a negative ELBO the denominator is negative -> criteria is negative -> exit.
-            # Kept unchanged to match the reference number of E-step iterations; it only falls back when the denominator is exactly 0 (there that case gives inf/NaN
-            # and the loop exits as well, same behaviour).
+            # Unguarded division: with a negative ELBO the denominator is negative -> criteria is negative -> exit.
+            # Kept unchanged so that the E-step iteration count matches the description above; the fallback fires only
+            # when the denominator is exactly 0, where it restarts the iteration (criteria_e = 1.0).
             criteria_e = (np.abs(elbo - elbo_old) / elbo_old if elbo_old != 0.0
                           else 1.0)
 
@@ -285,7 +283,7 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
         criteria_m = 1.0
         iter_m = 0
 
-        while iter_m <= 100 and criteria_m > 0.005:   # tolerance 0.005 (reference)
+        while iter_m <= 100 and criteria_m > 0.005:   # tolerance 0.005
             iter_m += 1
             thetab_m = thetab.copy()
             thetac_m = thetac.copy()
@@ -296,9 +294,9 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
             thetanu = theta_nu_update(mean_gamma, basis, basismatrix,
                                       thetamu, thetab, thetac, Theta, mean_alpha,
                                       Pt, ni, sigma2, lambmut)
-            # The M-step update order matches the reference:
+            # The M-step update order is fixed:
             # thetac first (with the old thetab), then thetab (with the new thetac).
-            # Python previously updated b before c, which diverged from the reference convergence path.
+            # Earlier revisions updated b before c, which diverged from the converged path.
             thetac = theta_c_update(mean_gamma, basis, basismatrix,
                                     thetamu, thetanu, thetab, thetac,
                                     Theta, mean_alpha, Pt, ni, sigma2, lambmut,
@@ -310,8 +308,8 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
                                          thetamu, thetanu, thetab, thetac,
                                          Theta, mean_alpha, var_alpha,
                                          P, ni, sigma2, lambpc)
-            # Bernoulli VEM: sigma2 is not updated (as in the reference VEM algorithm)
-            # Poisson VEM: sigma2 is updated (as in the reference VEM algorithm)
+            # Bernoulli VEM: sigma2 is not updated (as in the VEM algorithm of the paper)
+            # Poisson VEM: sigma2 is updated (as in the VEM algorithm of the paper)
             if family != "bernoulli":
                 sigma2 = sigma2_update_vem(mean_gamma, basis, basismatrix,
                                            thetamu, thetanu, thetab, thetac,
@@ -365,16 +363,16 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
                 # fallback: retry with ridge regularisation instead of returning a meaningless identity matrix
                 M_reg = M_mat + 1e-6 * np.eye(nbasis)
                 eigvals, eigvecs = np.linalg.eigh(M_reg)
-            # Take the eigenvectors of the J largest eigenvalues and order them descending with the reference flip semantics:
-            # The reference sorts ascending and then reverses both the eigenvalues and the eigenvector columns -> HJ[0] is the largest eigenvalue and the Theta columns
+            # Take the eigenvectors of the J largest eigenvalues in descending order:
+            # The sort is ascending and then both the eigenvalues and the eigenvector columns are reversed -> HJ[0] is the largest eigenvalue and the Theta columns
             # correspond to it one to one.
-            # Python previously skipped the flip (ascending order), so HJ[0] was the smallest of the J largest -> the HJ1/HJ2 components
+            # Earlier revisions skipped the flip (ascending order), so HJ[0] was the smallest of the J largest -> the HJ1/HJ2 components
             # were swapped and the downstream variance decomposition over K/sigma/HJ was misplaced (one root cause of the 2x Poisson bias).
             idx_top = np.argsort(eigvals)[-J:][::-1]
             HJ = np.diag(np.maximum(eigvals[idx_top], 1e-6))
             Theta_new = eigvecs[:, idx_top]
 
-            # Alpha transformation (matching the reference trans_alpha)
+            # Alpha transformation
             try:
                 trans_alpha = Theta_new.T @ Thetatilde
             except ValueError:
@@ -399,12 +397,12 @@ def EMalgorithm_VEM(z: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
             break
 
         # ============================
-        # EM convergence test -- reproduces the reference semantics:
-        # criteria0(2) = norm(Theta_old - Theta_old)/norm(Theta_old) is an always-zero term (the Theta change subtracts itself)
-        # (it subtracts itself), which is equivalent to a criterion with the relative change of thetab/thetac only.
-        # Python used to "fix" this into a genuine Theta term plus tol=1e-4, so it hit the 50-round cap without converging and kept
+        # EM convergence test:
+        # Only the relative changes of thetab and thetac enter the criterion. The Theta term of the previous
+        # formulation would compare Theta_old with itself, so it is identically zero and is not computed.
+        # Earlier revisions "fixed" this into a genuine Theta term plus tol=1e-4, so the fit hit the 50-round cap without converging and kept
         # iterating along the variance-absorption direction (dragging sigma down); the earlier stop at tol=0.005 is
-        # part of why its results are normal.
+        # part of why the results look normal.
         # ============================
         c1 = np.linalg.norm(thetab_old - thetab) / max(np.linalg.norm(thetab_old), 1e-10)
         c2 = np.linalg.norm(thetac_old - thetac) / max(np.linalg.norm(thetac_old), 1e-10)

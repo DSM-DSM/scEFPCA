@@ -4,7 +4,7 @@ Model configuration module
 Defines the ModelConfig dataclass and the ExponentialFamily abstract class,
 managing the parameters of the four Bernoulli/Poisson x LEM/VEM settings in one place.
 
-Paper reference: Shen et al. (JASA)
+Paper: Shen et al. (JASA)
 """
 
 from dataclasses import dataclass, field
@@ -145,13 +145,13 @@ class ModelConfig:
     grid_pc: tuple = (0, 1, 10, 100, 1000)
 
     # ---- EM settings ----
-    # The defaults match the reference implementation:
+    # The defaults are:
     #   Maxiter = 100, outer EM convergence tolerance = 0.005 (the criterion only involves the relative change of thetab/thetac).
-    # They used to be 50/1e-4 -- the reference converges in a median of about 46 iterations, but the looser 0.005 tolerance is
+    # They used to be 50/1e-4 -- the estimates converge in a median of about 46 iterations, but the looser 0.005 tolerance is
     # what produced the paper numbers (tol=1e-4 iterates more and drifts along the variance-absorption direction).
-    max_iter_em: int = 100           # EM maximum number of iterations (reference: 100)
-    tol_em: float = 0.005            # EM convergence tolerance (reference: criteria > 0.005)
-    max_iter_init: int = 100         # maximum iterations of the initialisation (reference: 100)
+    max_iter_em: int = 100           # EM maximum number of iterations
+    tol_em: float = 0.005            # EM convergence tolerance (criteria > 0.005)
+    max_iter_init: int = 100         # maximum iterations of the initialisation
 
     # ---- Parallel settings ----
     n_cores: int = 1                 # number of parallel cores

@@ -80,7 +80,7 @@ def compute_performance(true_params: dict, estimated_params: dict,
         sv = np.clip(sv, 0, 1)
         # Paper convention: rho = the last (smallest) singular value of svd(Q_vhat^T Q_v)
         # i.e. the smallest singular value (the last one of the descending svd), which corresponds to the largest principal angle (the usual subspace-angle definition).
-        # Python used to take sv[0] (largest singular value / smallest principal angle), which disagrees with the paper convention.
+        # An earlier revision took sv[0] (largest singular value / smallest principal angle), which disagrees with the paper convention.
         angle_rho = np.degrees(np.arccos(sv[-1]))
     else:
         angle_rho = np.nan
@@ -424,7 +424,7 @@ def run_single_simulation(config: ModelConfig, skip_cv: bool = False,
             # The CV random seed is always 1: the CV routine hard-codes seed 1
             # (a fixed fold split),
             # irrespective of the simulation seed -- every seed gets the same CV fold split and the same initialisation inside the CV.
-            # Python used to pass config.seed, so every seed had a different fold split -> the lambda selection distribution diverged from the published one.
+            # An earlier revision passed config.seed, so every seed had a different fold split -> the lambda selection distribution diverged from the published one.
             best_penalty, cv_log = cv.grid_search(
                 data['z'], basis, basismatrix, P, Pt, data['ni'],
                 grid['grid_mus'], grid['grid_mut'], grid['grid_pc'],
@@ -470,7 +470,7 @@ def run_single_simulation(config: ModelConfig, skip_cv: bool = False,
         # (A of theta_c_init = sum(B theta_b kron c_t)'(...) + 0*Pt can be fully singular).
         # The singular system is hit in any case; the implementations merely tolerate it differently:
         #   some linear-algebra backends pass silently, others throw, and safe_solve of Python rescues it with a ridge.
-        # SEFPC_LAMBDA_INIT can be set to a tiny value (e.g. 1e-4) to remove that ill-conditioning; the default 0.0 keeps the original behaviour.
+        # SEFPC_LAMBDA_INIT can be set to a tiny value (e.g. 1e-4) to remove that ill-conditioning; the default 0.0 keeps the default behaviour.
         _lam_init = float(os.environ.get('SEFPC_LAMBDA_INIT', '0.0'))
         init_result = bridge.em_init(
             gamma0, basis, basismatrix, data['ni'],

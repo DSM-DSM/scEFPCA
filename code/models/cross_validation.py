@@ -13,8 +13,7 @@ Evaluation metric:
 - Poisson: RMSE (root mean squared error)
 
 This module also holds LeaveLocationOutCV, the K-fold leave-location-out cross
-validation ported from the sea-ice R script CV_sEFPCMainEffect.R (used for the
-27-point penalty grid of the real-data analysis).
+validation of the real-data sea-ice analysis (the 27-point penalty grid).
 
 Paper Section 4.3 Model Selection
 """
@@ -292,7 +291,7 @@ class CrossValidator:
         # Note: stage-3 reproduces a published indexing quirk of the algorithm:
         #   p3 = grid_mut[argmin(ppc)], i.e. the optimal index is found on grid_pc, yet the value is taken from grid_mut!
         # Consequence: lambpc can in practice only take values of grid_mut (Poisson: {0.01,1,10}; the observed median is 1).
-        # The paper numbers came out of exactly that behaviour, so reproducing the paper requires reproducing this bug (Python used to "fix" it,
+        # The paper numbers came out of exactly that behaviour, so reproducing the paper requires reproducing this bug (earlier revisions "fixed" it,
         # which let lambda_pc reach 100 -- a world apart from the published lambda distribution and one of the main causes of the Poisson bias).
         best_pc = grid_pc[0]
         best_error = float('inf')
@@ -316,39 +315,32 @@ class CrossValidator:
 
 
 # ==============================================================================
-# Leave-location-out CV (port of CV_sEFPCMainEffect.R)
+# Leave-location-out CV of the real-data analysis
 # ==============================================================================
 
 class LeaveLocationOutCV:
-    """K-fold leave-location-out cross validation, ported from the reference R code
+    """K-fold leave-location-out cross validation for the real-data analysis
 
-    Reference: sEFPC_code/functions/CV_sEFPCMainEffect.R (lines 1-129).
-
-    Semantics reproduced from the R function, term by term:
-    - The split acts on the SPATIAL cell index only: one permutation of 1..n_cells
-      (R line 14-15: set.seed(1); sample(1:n_cells)) is cut into K contiguous blocks of
-      width bindwidth = ceil(n_cells/K); the last fold takes the remainder
-      (R lines 16, 30-34). The R function draws the permutation inside every call, but
-      always after set.seed(1), so all penalty combinations share the same permutation;
-      here the permutation is drawn once from a fixed numpy seed and reused.
-    - Every fold fits the model on the remaining cells using ALL T time points
-      (ni = rep(n_train, T), R line 36) and predicts the held-out cells for all T time
-      points (R lines 104-115).
+    Procedure:
+    - The split acts on the SPATIAL cell index only: one fixed permutation of
+      1..n_cells is cut into K contiguous blocks of width ceil(n_cells / K), and the
+      last fold takes the remainder. The permutation is drawn once from the fixed
+      numpy seed and reused, so every penalty combination of every (J, p) point sees
+      the same fold assignment.
+    - Every fold fits the model on the remaining cells using ALL T time points and
+      predicts the held-out cells for all T time points.
     - Ice/water is decided with the 0.5 threshold on p = 1/(1+exp(-gamma)), applied
-      strictly (R lines 119-121: "if(prob_k[l] > 0.5)").
-    - The fold score is the NUMBER of misclassified cell-months (R line 123); the
-      criterion returned by the R function is sum_k n_misclass(k) / (n_cells * T)
-      (R line 126: sum(misclassrate)/length(z), with length(z) = n_cells*T).
-    - HJ0 = diag(1, 0.1) as in the R CV function (R line 57), gamma0 = log(19)*(2z-1),
-      K0 = (0.5, 0.5), sigma20 = 1.0.
+      strictly: a cell-month counts as ice only when the fitted probability exceeds
+      0.5.
+    - The fold score is the NUMBER of misclassified cell-months; the criterion of a
+      penalty combination is sum_k n_misclass(k) / (n_cells * T), the misclassification
+      rate over all cell-months of the design.
+    - HJ0 = diag(1, 0.1), gamma0 = log(19)*(2z-1), K0 = (0.5, 0.5), sigma20 = 1.0.
 
-    Not reproduced (deliberate differences from the R original):
-    - The R CV drew Theta0 from the singular vectors of a uniform random matrix
-      (R line 60) because the data-driven SVD block is commented out (R lines 94-92).
-      This port feeds the project's existing initialisation chain (EMinit + SVD of the
-      demeaned matrix), which is deterministic; the caller supplies it as init_fn.
-    - numpy's permutation cannot be bit-identical to R's sample(); reproducibility is
-      guaranteed only for a fixed numpy seed.
+    Initialisation: Theta0 comes from the caller through init_fn. In the real-data
+    driver this is the project's deterministic initialisation chain (EMinit followed
+    by the SVD of the demeaned matrix). The permutation depends only on the seed, so
+    the same seed reproduces the same folds and the same numbers.
     """
 
     def __init__(self, K_fold: int = 5, family: str = "bernoulli", method: str = "VEM",
@@ -379,11 +371,11 @@ class LeaveLocationOutCV:
         if n_cells < self.K_fold:
             raise ValueError("leave-location-out CV needs at least K_fold cells")
         perm = self.permutation(n_cells)
-        bw = int(np.ceil(n_cells / self.K_fold))       # R line 16
+        bw = int(np.ceil(n_cells / self.K_fold))       # contiguous blocks of this width
         folds = []
         for k in range(1, self.K_fold + 1):
             start = (k - 1) * bw
-            if k == self.K_fold:                        # R line 33-34: last fold takes the remainder
+            if k == self.K_fold:                        # the last fold takes the remainder
                 test = perm[start:]
             else:
                 test = perm[start:min(start + bw, n_cells)]
@@ -392,12 +384,12 @@ class LeaveLocationOutCV:
                                  % (k, n_cells, self.K_fold))
             mask = np.ones(n_cells, dtype=bool)
             mask[test] = False
-            train = perm[mask]                          # R keeps the permutation order
+            train = perm[mask]                          # training cells keep the permuted order
             folds.append((k, train, test))
         return folds
 
     def grid_points(self, grid_mus, grid_mut, grid_pc):
-        """R expand.grid order of the penalty triple: the first column varies fastest"""
+        """Column-major order of the penalty triple: the first column varies fastest"""
         return [(float(mus), float(mut), float(pc))
                 for pc in grid_pc for mut in grid_mut for mus in grid_mus]
 
@@ -405,7 +397,7 @@ class LeaveLocationOutCV:
 
     def _predict_heldout(self, basis_test: np.ndarray, basismatrix: np.ndarray,
                          params: dict) -> np.ndarray:
-        """gamma of the held-out cells for all time points, shape (n_test, T) (R lines 104-115)"""
+        """gamma of the held-out cells for all time points, shape (n_test, T)"""
         thetamu = params['thetamu']
         thetanu = params['thetanu']
         thetab = params['thetab']
@@ -500,7 +492,7 @@ class LeaveLocationOutCV:
 
 
 def leave_location_out_rate(fold_rows, K_fold: int = None) -> float:
-    """R line 126 criterion: sum(fold misclassification counts) / (n_cells*T)
+    """Criterion: sum(fold misclassification counts) / (n_cells*T)
 
     n_cells*T is the total number of cell-months of the whole design (every cell is held
     out exactly once), so the ratio is the misclassification rate over all cell-months.

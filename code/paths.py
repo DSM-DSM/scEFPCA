@@ -4,8 +4,8 @@
 
 Every directory convention of the paper's supporting-material package ``code_dist``
 is defined here. All other modules take their paths from this file, so the code base
-hard-codes no absolute path and carries no trace of the source repository's directory
-prefix or of the original manuscript directory name.
+hard-codes no absolute path and therefore travels as a self-contained tree, using only
+the directory names defined in this file.
 Every constant is a ``pathlib.Path`` and can be joined on any platform.
 
 Directory layout (relative to ``code_dist``; this file is ``code_dist/code/paths.py``)::

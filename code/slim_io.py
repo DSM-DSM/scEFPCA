@@ -22,7 +22,7 @@ All paths resolve through ``paths.SLIM_ROOT``; no absolute path is hard-coded.
 Column contract: ``SLIM_COLUMNS`` has 24 columns in file order; after reading, the
 frame's columns are exactly that list. ``seed/converged/diverged/iterEM`` are read as
 integers (kept as float NaN only when the column contains empty cells),
-``family/method`` are read as strings (kept verbatim as bernoulli/poisson and
+``family/method`` are read as strings (kept as-is as bernoulli/poisson and
 LEM/VEM, never converted to numbers), ``error_head/cv_log`` stay strings, and every
 other metric column is read as float with empty string mapped to NaN.
 """
@@ -31,7 +31,7 @@ import pandas as pd
 
 from paths import SLIM_ROOT
 
-# ---- constants (column order matches the slim table verbatim) ----
+# ---- constants (column order matches the slim table exactly) ----
 SLIM_COLUMNS = [
     'seed', 'family', 'method', 'n_time', 'n_per_time',
     'converged', 'diverged',

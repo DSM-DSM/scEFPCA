@@ -8,7 +8,7 @@ Generates Bernoulli/Poisson simulation data, including:
 - Spatial domain: a frame-shaped region (a square with the central square removed)
 - AR(p) time series
 
-Paper reference: Shen et al. (JASA) Section 5 (Simulation Studies); the true parameter
+Paper: Shen et al. (JASA) Section 5 (Simulation Studies); the true parameter
 functions are those of the simulation settings of the paper.
 """
 
@@ -25,7 +25,7 @@ def mu_spatial(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     mu(x,y) = 0.1 * exp(sqrt(0.2*x^2 + 0.1*y))
 
     Note on the centring constant:
-    NO centring constant is used here -- Python used to subtract 0.5476 (taken from the
+    NO centring constant is used here -- earlier revisions subtracted 0.5476 (taken from the
     centred version of the typeset paper formula, which disagrees with the setting that produced the paper numbers).
     Under Poisson that constant shrinks lambda = exp(gamma) by e^-0.55 overall, so the information in z drops sharply (many z are 0).
 
@@ -41,7 +41,7 @@ def mu1_spatial(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     mu_1(x,y) = [exp(sqrt(0.1*x^2+0.2*y)) + exp(-sqrt(0.1*x^2+0.2*y))] / 2
 
     mu1 = 0.5*exp(...) + 0.5*exp(-...), with no centring constant.
-    Python used to subtract 3.5338: for Bernoulli mean(mu2)=0 hides the effect, but for Poisson
+    Earlier revisions subtracted 3.5338: for Bernoulli mean(mu2)=0 hides the effect, but for Poisson
     mean(mu2)=1 (mu2 = 1+cos), so the centre of gamma came out 3.53 too low -> lambda was ~34 times smaller,
     which is the biggest root cause of the systematic bias in the Poisson results.
     """
@@ -80,7 +80,7 @@ def nu_bernoulli(t: np.ndarray) -> np.ndarray:
     """Bernoulli temporal main effect nu(t) = 0.5*cos(2*pi*t/12)
 
     nu = 0.5 * cos(2*pi*t/12).
-    Python used to write 1.0*cos (wrong coefficient).
+    Earlier revisions wrote 1.0*cos (wrong coefficient).
     """
     t = np.atleast_1d(np.asarray(t, dtype=float))
     return 0.5 * np.cos(2 * np.pi * t / 12.0)
@@ -90,7 +90,7 @@ def nu1_bernoulli(t: np.ndarray) -> np.ndarray:
     """Bernoulli temporal interaction effect nu_1(t) = 1.0*cos(2*pi*t/12)
 
     mu2 = 1.0 * cos(2*pi*t/12).
-    Python used to write 0.5*cos (wrong coefficient).
+    Earlier revisions wrote 0.5*cos (wrong coefficient).
     """
     t = np.atleast_1d(np.asarray(t, dtype=float))
     return 1.0 * np.cos(2 * np.pi * t / 12.0)

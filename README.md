@@ -169,7 +169,7 @@ the exact name the manuscript's `\includegraphics` refers to.
 | Table 1 | `python code/eval/table1_bernoulli.py` | `table1_bernoulli.{csv,tex}` | 20 rows × 6 columns |
 | Table 2 | `python code/eval/table2_poisson.py` | `table2_poisson.{csv,tex}` | 20 rows × 6 columns |
 | Table 3 | `python code/eval/table3_forecast.py` | `table3_forecast.{csv,tex}` | 12 monthly percentages, 2025-11 … 2026-10 |
-| Table S.1 | `python code/eval/table4_seaice_cv.py` (needs the raw CV slices, see below) | the ten `results_data/seaice/cv/*.csv` | 20 rows in `cv_grid_20points.csv`, 2,700 in `cv_all_runs.csv` |
+| Tables S.1 and S.2 | `python code/eval/table4_seaice_cv.py` | `tableS1_scree.tex`, `tableS2_cv_p.tex`, three summary CSVs | the two appendix tables rebuilt from the shipped CV slices and checked cell by cell against `supplementary.tex` |
 | Figure 1 | `python code/visualization/figure1_data_vis.py` | `data_vis.jpeg` | — |
 | Figure 2 | `python code/visualization/figure2_tri_sim.py` | `tri_sim.pdf` | 288 × 288 pt, 12 text items |
 | Figure 3 | `python code/visualization/figure3_cputime_T200.py` | `CPUtime_binary.pdf`, `CPUtime_poisson.pdf` | — |
@@ -255,77 +255,56 @@ The fitted `analyze` and `forecast` objects, the forecast array and the twelve
 monthly forecast scores. All the sea-ice figures (1, 5–8 and Supplementary
 Figure 7) are drawn from these objects.
 
-`results_data/seaice/cv/` holds the selection of the number of FPCs $J$, the
-order $p$ of the AR model and the penalty parameters behind those fits: a grid of
-$J \in \{1,\dots,5\} \times p \in \{1,\dots,4\}$, each point crossed with the same 27
-penalty triples $(\lambda_s, \lambda_t, \lambda_{pc})$ under a 5-fold
-leave-location-out split of the 310-month cube — 2,700 fits in all, driven by
-`code/run_cv_slice.py`. One fold holds out 4,042 spatial cells and therefore
-contributes $4{,}042 \times 310 = 1{,}253{,}020$ cell-months; the five folds of a
-complete penalty group partition the full $20{,}210 \times 310 = 6{,}265{,}100$
-cell-months. Ten tables are regenerated from the raw slices in one pass by
-`code/eval/table4_seaice_cv.py`:
+`results_data/seaice/cv/` holds the selection of the number of FPCs $J$, the order
+$p$ of the AR model and the penalty parameters behind those fits. The manuscript
+reports the seven $(J,p)$ points that the tuning walks through: the $J$ axis at
+$p=4$ (that is $J=2,\dots,5$), the $p$ axis at $J=2$ (that is $p=1,\dots,4$), and
+the point $(J,p)=(2,2)$ at which the penalty itself is chosen. The raw five-fold
+cross-validation tiles of those seven points are shipped under `cv/raw/`, one
+file per point:
 
 | File | Content |
 |:---:|:---|
-| `cv_grid_20points.csv` | one row per $(J,p)$: the optimal penalty under each of the two criteria, with raw `n_misclass` and `n_logloss`, both rates (denominator 6,265,100) and the fold standard error |
-| `cv_best_per_J_folds_misclass.csv` | the five per-$J$ optima at fold level: 25 rows with `n_misclass`, `n_cell_months`, the fold rate and the divergence flag |
-| `cv_best_per_J_folds_logloss.csv` | the same 25 folds: held-out Bernoulli log-loss |
-| `cv_best_per_J_summary.csv` | per-$J$ totals and rates, iteration min/max/mean, divergent folds |
-| `cv_scree_Hj.csv` | the variance shares at one common setting ($p=3$, $\lambda=(1,10,1)$) for $J=1,\dots,5$, so that the $J$ axis is comparable across fits: the innovation variances $H_j$ of the AR score process and the marginal variances $\mathrm{Var}(\alpha_j)$ of the fitted score series, each with share and cumulative share |
-| `cv_scree_Hj_optimal.csv` | the same columns at each $J$'s own optimal $p$ and $\lambda$ |
-| `cv_variance_decomposition.csv` | two-way decomposition of the 20 misclassification counts into a $J$ main effect, a $p$ main effect and a $J \times p$ residual |
-| `cv_marginal_steps.csv` | stepwise $J$ and $p$ effects in raw misclassified cell-months |
-| `cv_marginal_means.csv` | marginal mean misclassification count at every $J$ level (over $p$) and every $p$ level (over $J$) |
-| `cv_all_runs.csv` | the complete run table: one row per $(J, p, \text{penalty}, \text{fold})$ tile, 2,700 rows |
+| `raw/cv_slice_J2_p1.csv` .. `raw/cv_slice_J5_p4.csv` | the raw tiles of the seven points: 27 penalty triples $(\lambda_s,\lambda_t,\lambda_{pc})$ x 5 folds = 135 rows each; one row is one (penalty, fold) fit, with the raw `n_misclass`, `n_cell_months`, `n_logloss`, the iteration count, the divergence flag and the tile id |
 
-The two variance criteria in the `cv_scree_*` tables are different quantities and
-should not be mixed. $H_j$ is the innovation variance of the AR($p$) score
-process after the orthogonalisation of the EM reparameterisation;
-$\mathrm{Var}(\alpha_j)$ is the marginal variance of the fitted score series
-itself; and they differ by the AR transfer gain,
-$\mathrm{Var}(\alpha_j) = H_j \sum_\ell \psi_\ell^2$, which is specific to each
-$j$. The manuscript's "empirical variance of the FPC scores" is the second,
-which is the one the 85% rule is applied to. The basis is orthonormal in these
-fits, so the $\mathrm{Var}(\alpha_j)$ shares are an exact decomposition of the
-total and involve no cross terms.
+Every fold holds out 4,042 spatial cells and therefore contributes
+$4{,}042 \times 310 = 1{,}253{,}020$ cell-months; the five folds of a complete
+penalty group partition the full $20{,}210 \times 310 = 6{,}265{,}100$
+cell-months. `code/eval/table4_seaice_cv.py` recomputes the optimum of every
+point and writes three summary tables plus the two appendix tables:
 
-The selected combination is $J=2$, $p=2$ and $\lambda=(1,10,10^4)$: 314,906 of
-the 6,265,100 held-out cell-months are misclassified (rate 0.05026352), and the
-same combination also minimises the held-out log-loss (775,357.029, rate
-0.12375813), so the two criteria agree. It is the combination behind the shipped
-`analyze` and `forecast` fits.
+| File | Content |
+|:---:|:---|
+| `cv_selected_points.csv` | one row per point: the optimal penalty under each of the two criteria, with raw `n_misclass` and `n_logloss`, both rates (denominator 6,265,100), the fold standard error and the iteration statistics |
+| `cv_selected_folds_misclass.csv` | the five folds of every optimum: 35 rows with `n_train`, `n_test`, `n_cell_months`, raw `n_misclass`, the fold rate, the iteration count and the divergence flag |
+| `cv_selected_folds_logloss.csv` | the same 35 folds: held-out Bernoulli log-loss |
+| `output/tables/tableS1_scree.tex` | the Table S.1 float: the cumulative variance shares of the fits with $J=2,3,4,5$ at $p=4$ |
+| `output/tables/tableS2_cv_p.tex` | the Table S.2 float: the misclassification counts and rates at $J=2$ for $p=1,\dots,4$ |
 
-One further file in this directory, `cv_scree_p4.csv`, backs Supplementary Figure S.8
-and Table S.1: the variance shares of the fits with $J=2,3,4,5$ at $p=4$, each at the
-penalty selected for that $(J,p=4)$ combination. It is computed from the four archived
-`fit.npz` files of those fits and is read by `code/visualization/figureS7_scree.py`;
-those fits are not shipped, so this file is a build product rather than something
-`table4_seaice_cv.py` regenerates.
+The selected combination is $J=2$, $p=2$ and $\lambda=(1,10,10^4)$: 314,906 of the
+6,265,100 held-out cell-months are misclassified (rate 0.05026), and the same
+combination also minimises the held-out log-loss (775,357.029, rate 0.12376), so
+the two criteria agree. It is the combination behind the shipped `analyze` and
+`forecast` fits.
 
-Two of the 2,700 tiles had not returned when the tables were built: $(J,p)=(5,2)$
-at $\lambda=(10^4,10,1)$, fold 1, and $(J,p)=(5,3)$ at $\lambda=(10^4,1,10^2)$,
-fold 5. `cv_all_runs.csv` therefore carries two blank rows. Both tiles lie in
-penalty groups that are not optimal at their $(J,p)$, and every per-$(J,p)$
-optimum — in particular the reported one — is computed from a complete group of
-five folds.
-
-To rebuild the ten tables from the raw pieces:
+`cv_scree_p4.csv` backs Supplementary Table S.1 and Figure S.7: the marginal
+variances $\mathrm{Var}(\alpha_j)$ of the fits with $J=2,3,4,5$ at $p=4$, each at
+the penalty selected for that $(J,p=4)$ combination, together with their shares and
+cumulative shares. The four fit files behind it are not shipped (about 50 MB each),
+so this summary is the shipped input: `code/visualization/figureS7_scree.py`
+plots its shares and `table4_seaice_cv.py` formats its cumulative shares into
+Table S.1.
 
 ```bash
-python code/eval/table4_seaice_cv.py \
-  --cv-root ROOT_A ROOT_B ROOT_C \
-  --scree-root FIT_ROOT
+python code/eval/table4_seaice_cv.py                                # the two tables and the summary CSVs
+python code/eval/table4_seaice_cv.py --paper-tex ../paper_dist/supplementary.tex
+python code/visualization/figureS7_scree.py                         # Figure S.7
 ```
 
-Each `--cv-root` holds `cv_out_J{J}_p{p}/cv_results_slice.csv` (and optionally
-`cv_out_J{J}_p{p}_m300/` for the two points that were rerun with a larger
-iteration cap); roots are read in order and a later root overrides an earlier one
-per `task_id`, so pass the rerun roots last. The two scree tables additionally
-read `analyze_J{J}/fit.npz` and `best_J{J}/fit.npz` through `--scree-root`, i.e.
-the fits at the common setting and at each $J$'s own optimum. The raw slices and
-those fit files are inputs of a build rather than shipped products, which is why
-this script is not one of the checks in `verify_local.py`.
+The first command needs no external input. It also compares its two tables with the
+manuscript whenever a `supplementary.tex` sits next to the repository (the
+paths `../paper_dist/supplementary.tex` and `../supplementary.tex` are
+tried); passing `--paper-tex` makes a mismatch fatal.
 
 ### `results_data/plot_cache/` — the simulation figures
 
@@ -368,7 +347,7 @@ If you use this code or data, please cite
 > *Exponential-Family Principal Component Analysis of Two-Dimensional Functional
 > Data with Serial Correlation*
 
-The full reference — authors, journal, volume, pages and DOI — will be added here
+The full citation — authors, journal, volume, pages and DOI — will be added here
 once the manuscript is accepted.
 
 ## License

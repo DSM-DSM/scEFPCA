@@ -11,7 +11,7 @@ script takes both the label and the value from that column.
 
 Outputs, all inside the tables output directory (default paths.TAB_OUT):
     table3_forecast.csv    12 rows: month,accuracy -- ``month`` as YYYY-MM and
-                           ``accuracy`` the 0-1 value copied verbatim from the
+                           ``accuracy`` the 0-1 value copied exactly from the
                            results file, so the table is a line-by-line restatement
                            of it
     table3_forecast.tex    the table in the layout of tab:forecast_whole_year (12
@@ -54,7 +54,7 @@ EXPECTED_LAST = "2026-10"
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
                "August", "September", "October", "November", "December"]
 
-# Column headers of tab:forecast_whole_year in main.tex, verbatim.
+# Column headers of tab:forecast_whole_year in main.tex, exactly as written.
 MONTH_ABBR = ["Jan.", "Feb.", "Mar.", "Apr.", "May.", "Jun.",
               "Jul.", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."]
 
@@ -182,7 +182,7 @@ def main(argv=None) -> int:
 
     pcts = [float(half_up_pct(r["acc"])) for r in rows]
 
-    # 1) Support CSV: month,accuracy -- the accuracy string is copied verbatim so
+    # 1) Support CSV: month,accuracy -- the accuracy string is copied exactly so
     #    that this file restates forecast_results.csv line by line.
     csv_path = os.path.join(out_dir, "table3_forecast.csv")
     with io.open(csv_path, "w", encoding="utf-8", newline="") as fh:
@@ -193,7 +193,7 @@ def main(argv=None) -> int:
 
     # 2) TeX table: 12 columns with the month abbreviations of
     #    tab:forecast_whole_year, one decimal, percent.  The year span lives in
-    #    the caption, so the header matches the manuscript verbatim.
+    #    the caption, so the header matches the manuscript exactly.
     tex_path = os.path.join(out_dir, "table3_forecast.tex")
     col_labels = [MONTH_ABBR[int(m[5:7]) - 1] for m in labels]
     with io.open(tex_path, "w", encoding="utf-8", newline="") as fh:

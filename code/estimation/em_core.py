@@ -12,18 +12,18 @@ Contains:
 - Stiefel manifold optimisation: optim_sphere, obj_func
 - AR coefficient estimation: D_elem, Dhat_p, dhat_j
 
-Paper reference: Shen et al. (JASA) Section 4
+Paper: Shen et al. (JASA) Section 4
 """
 
 import os
 
 import numpy as np
 
-# Port-validation switch (off by default, does not affect the normal flow): when set to 1 safe_solve degrades to the bare
-# solve as in the reference algorithm -- no NaN/Inf cleanup, no ridge regularisation, no stepwise
+# Strict-mode switch (off by default, does not affect the normal flow): when set to 1 safe_solve degrades to the bare
+# solve -- no NaN/Inf cleanup, no ridge regularisation, no stepwise
 # regularisation boost, no least-squares fallback. It isolates the effect of the "numerical protection":
-# The reference algorithm fails on a singular matrix (that seed is marked dead in the published runs) whereas the Python
-# safe_solve "rescues" it and returns a solution, which may be a collapsed, garbage one.
+# A direct solve fails on a singular matrix (that seed is marked dead in the published runs) whereas safe_solve
+# "rescues" it and returns a solution, which may be a collapsed, garbage one.
 _STRICT_SOLVE = os.environ.get('SEFPC_STRICT_SOLVE', '') == '1'
 
 
@@ -74,11 +74,11 @@ def safe_solve(A: np.ndarray, b: np.ndarray, reg: float = 1e-8) -> np.ndarray:
     4. Final fallback: the least-squares solution
     """
     if _STRICT_SOLVE:
-# Bare fast-path solve as in the reference algorithm: solve through an LU factorisation -- no singularity
-        # check, no iterative refinement, no ridge. On an ill-conditioned problem this yields the solution "of the original problem" (possibly
+# Bare fast-path solve: solve through an LU factorisation -- no singularity
+        # check, no iterative refinement, no ridge. On an ill-conditioned problem this yields the unregularised solution (possibly
         # inexact) rather than being dragged by the regularisation towards a uniform distribution.
-        # Note: np.linalg.solve raises LinAlgError on a fully singular matrix, which is stricter than the fast
-# mode of the reference algorithm, so an LU factorisation reproduces its behaviour faithfully. Validation only.
+        # Note: this branch does not clean NaN/Inf, add ridge or fall back to least squares, so a fully
+# singular system raises LinAlgError here; the default branch below is the one that recovers.
         import scipy.linalg as _sla
         lu, piv = _sla.lu_factor(A)
         x = _sla.lu_solve((lu, piv), b)
@@ -182,7 +182,6 @@ def obj_func(x: np.ndarray, m: np.ndarray, A: np.ndarray) -> float:
 def optim_sphere(theta_c0: np.ndarray, m: np.ndarray, A: np.ndarray,
                  max_iter: int = 200, tol: float = 0.01) -> np.ndarray:
     """Armijo line-search optimisation (sphere constraint)
-    Corresponds to the reference optim_sphere() step
     Paper Eq(50-52)
     """
     theta = theta_c0.copy()
@@ -219,7 +218,7 @@ def optim_sphere(theta_c0: np.ndarray, m: np.ndarray, A: np.ndarray,
 
 # ==============================================================================
 # M-step parameter updates
-# Note: the formulas match the reference algorithm, where the penalty term is sigma2 * lambda * P
+# Note: the penalty term is sigma2 * lambda * P
 # ==============================================================================
 
 def theta_mu_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
@@ -230,7 +229,6 @@ def theta_mu_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
     """M-step: update the spatial main-effect coefficients theta_mu
 
     Formula: theta_mu = (Sum B^T B + sigma2 * lambmus * P)^(-1) * Sum B^T * residual
-    Corresponds to the reference theta_mu_update() step
     """
     n = len(ni)
     nb = Ps.shape[1]
@@ -256,7 +254,7 @@ def theta_mu_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
         temp2 += B_i.T @ B_i
         offset += n_i
 
-    # Same as the reference algorithm: (temp2 + sigma2 * lambmus * P) @ theta_mu = temp
+    # (temp2 + sigma2 * lambmus * P) @ theta_mu = temp
     A = temp2 + sigma2 * lambmus * Ps
     return np.clip(safe_solve(A, temp), -1e4, 1e4)
 
@@ -269,7 +267,6 @@ def theta_nu_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
     """M-step: update the temporal main-effect coefficients theta_nu
 
     Formula: theta_nu = (Sum n_t*c*c^T + sigma2*lambmut*P_t)^(-1) * Sum sum(residual)*c
-    Corresponds to the reference theta_nu_update() step
     """
     nc = Pt.shape[1]
     J = Theta.shape[1]
@@ -293,7 +290,7 @@ def theta_nu_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
         temp2 += n_i * c_i.T @ c_i
         offset += n_i
 
-    # Same as the reference algorithm: (temp2 + sigma2 * lambmut * Pt)
+    # (temp2 + sigma2 * lambmut * Pt)
     A = temp2 + sigma2 * lambmut * Pt
     return np.clip(safe_solve(A, temp), -1e4, 1e4)
 
@@ -308,7 +305,6 @@ def theta_b_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
     Formula: theta_b = argmin_{||x||=1} (x-m)^T @ A @ (x-m)
     where A = Sum(beta_t^2 * B^T B) + sigma2 * lambmus * P
          m = A^(-1) * Sum(beta_t * B^T * residual)
-    Corresponds to the reference theta_b_update() step
     """
     n = len(ni)
     nb = Ps.shape[1]
@@ -333,7 +329,7 @@ def theta_b_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
         temp2 += (beta_i ** 2) * B_i.T @ B_i
         offset += n_i
 
-    # Same as the reference algorithm: A = temp2 + sigma2 * lambmus * P
+    # A = temp2 + sigma2 * lambmus * P
     A = temp2 + sigma2 * lambmus * Ps
     m_for_opt = safe_solve(A, m_vec)
     return optim_sphere(thetab0, m_for_opt, A)
@@ -349,7 +345,6 @@ def theta_c_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
                    use_sphere: bool = False) -> np.ndarray:
     """M-step: update the temporal interaction coefficients theta_c -- paper Eq(55-57)
 
-    Corresponds to the reference theta_c_update() step
 
     Note:
     - VEM: theta_c_t = m_t (assigned directly, no sphere optimisation)
@@ -380,7 +375,7 @@ def theta_c_update(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
         temp2 += np.clip(float(np.sum(beta_i ** 2)), -1e6, 1e6) * c_i.T @ c_i
         offset += n_i
 
-    # Same as the reference algorithm: A = temp2 + sigma2 * lambmut * Pt
+    # A = temp2 + sigma2 * lambmut * Pt
     A = temp2 + sigma2 * lambmut * Pt
     m_for_opt = safe_solve(A, m_vec)
 
@@ -406,7 +401,6 @@ def sigma2_update_vem(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
 
     Formula: sigma^2 = 1/sum(ni) * sum_t { ||residual||^2 + trace(B*Theta*Sigma*Theta'*B')
                                          + trace(Gamma) }
-    Corresponds to the reference sigma2_update() of the VEM M-step
     """
     J = Theta.shape[1]
     n_total = np.sum(ni)
@@ -453,7 +447,7 @@ def sigma2_update_lem(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
                       Gammahat: np.ndarray,   # (n*ntmax, ntmax) Gamma storage
                       covGammaAlpha: np.ndarray,  # (J*n, ntmax) cross-cov
                       ni: np.ndarray) -> float:
-    """M-step LEM: update the noise variance sigma^2 -- corresponds to the reference sigma2_update() of the LEM M-step
+    """M-step LEM: update the noise variance sigma^2
 
     Formula: sigma^2 = 1/sum(ni) * sum_t {
         ||residual||^2 + trace(B@Theta@Sigma@Theta'@B') + trace(Gamma)
@@ -522,7 +516,6 @@ def Theta_update_vem(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
     Formula: Theta_j = (Sum[ (alpha_j^2 + sigma_alpha_j) * B^T B ] + sigma2*lambpc*P)^(-1)
                   * Sum[ B^T * (residual * alpha_j - Sum_{k!=j} alpha_k*alpha_j * B*Theta_k) ]
 
-    Corresponds to the reference Theta_update() of the VEM M-step
     """
     n_t = len(ni)
     J = Theta.shape[1]
@@ -554,7 +547,7 @@ def Theta_update_vem(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
 
             ct_dot_tnu = np.dot(ct.ravel(), theta_nu)
             ct_dot_tc = np.dot(ct.ravel(), theta_c)
-            # Reference: residual = gammat - Bt*theta_mu - tem*ones - Bt*Theta_bc*ct
+            # residual = gammat - Bt*theta_mu - tem*ones - Bt*Theta_bc*ct
             # Note Bt*Theta_bc*ct = Bt*(theta_b kron theta_c')*ct = (ct' theta_c)*Bt theta_b
             # so only one term has to be kept, it must not be subtracted twice!
             residual = (gammat - Bt @ theta_mu - np.full(n_i, ct_dot_tnu)
@@ -566,7 +559,7 @@ def Theta_update_vem(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
         Thetahat[:, j] = safe_solve(A, temp2)
 
     # Note: no orthogonalisation here!
-    # The reference algorithm deliberately does not orthogonalise inside Theta_update(); the orthogonalisation is performed by
+    # Theta_update() deliberately does not orthogonalise; the orthogonalisation is performed by
     # the HJ-weighted symmetric eigendecomposition Theta * HJ * Theta^T performed in the EM loop.
     # Paper Eq(60): applying the spectral decomposition Theta*HJ*Theta^T = Q*D*Q^T yields an orthonormal Theta
     return Thetahat
@@ -586,7 +579,6 @@ def Theta_update_lem(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
                   * Sum[ B^T * (residual*alpha_j - Sum_{k!=j} (alpha_k*alpha_j + Sigma_{k,j})*B*Theta_k
                                 + covGammaAlpha_j) ]
 
-    Corresponds to the reference Theta_update() of the LEM M-step
     """
     n_t = len(ni)
     J = Theta.shape[1]
@@ -621,7 +613,7 @@ def Theta_update_lem(gamma_t: np.ndarray, B_t: np.ndarray, c_t: np.ndarray,
 
             ct_dot_tnu = np.dot(ct.ravel(), theta_nu)
             ct_dot_tc = np.dot(ct.ravel(), theta_c)
-            # Reference: residual = gammat - Bt*theta_mu - tem*ones - Bt*Theta_bc*ct
+            # residual = gammat - Bt*theta_mu - tem*ones - Bt*Theta_bc*ct
             # Note Bt*Theta_bc*ct = Bt*(theta_b kron theta_c')*ct = (ct' theta_c)*Bt theta_b
             # so only one term has to be kept, it must not be subtracted twice!
             residual = (gammat - Bt @ theta_mu - np.full(n_i, ct_dot_tnu)
@@ -643,13 +635,12 @@ def D_elem_vhat(i: int, k: int, j: int, n_D: int, alphahat: np.ndarray,
                  Vhat: np.ndarray) -> float:
     """Component of the AR(p) coefficient estimation -- element of the D matrix (LEM version, with the Vhat covariance)
 
-    Corresponds to the reference D_elem() of the LEM path (with the Vhat argument)
-    p is derived from the number of columns of Vhat: Vhat.n_cols = (p+1)*J
+    p is derived from the number of columns of Vhat, which is (p + 1) * J
     """
     J = len(alphahat) // n_D
     p = Vhat.shape[1] // J - 1
-    # Note: the reference loop for(l=i; l<=n_D+1-k; l++) includes its upper bound
-    # Python range(i, n_D+2-k) reproduces it correctly: the upper bound n_D+1-k is included, i.e. exclusive=n_D+2-k
+    # Note: the sum runs over l = i, ..., n_D + 1 - k, both ends included;
+    # range(i, n_D + 2 - k) enumerates exactly that range.
     elem = 0.0
     if k - i >= 0:
         for l in range(i, n_D + 2 - k):
@@ -665,10 +656,9 @@ def D_elem_vhat(i: int, k: int, j: int, n_D: int, alphahat: np.ndarray,
 def D_elem(i: int, k: int, j: int, n_D: int, p: int, alphahat: np.ndarray) -> float:
     """Component of the AR(p) coefficient estimation -- element of the D matrix (VEM version, without Vhat)
 
-    Corresponds to the reference D_elem() of the VEM path (without the Vhat argument)
     """
-    # Note: the reference loop for(l=i; l<=n_D+1-k; l++) includes its upper bound
-    # Python range(i, n_D+2-k) reproduces it correctly
+    # Note: the sum runs over l = i, ..., n_D + 1 - k, both ends included;
+    # range(i, n_D + 2 - k) enumerates exactly that range.
     J = len(alphahat) // n_D
     elem = 0.0
     if k - i >= 0:

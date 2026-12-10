@@ -7,7 +7,7 @@ Contains:
 - theta_mu_init, theta_nu_init, theta_b_init, theta_c_init
 - EMinit: the iterative initialisation loop
 
-Paper reference: Shen et al. (JASA) Section 4
+Paper: Shen et al. (JASA) Section 4
 """
 
 import sys, os
@@ -149,7 +149,6 @@ def EMinit(gamma0: np.ndarray, basis: np.ndarray, basismatrix: np.ndarray,
            lambdab: float, lambdac: float, max_iter: int = 100) -> dict:
     """EM initialisation -- iteratively updates the mean parameters
 
-    Corresponds to the reference EMinit()
     """
     thetamu, thetanu = thetamu0.copy(), thetanu0.copy()
     thetab, thetac = thetab0.copy(), thetac0.copy()

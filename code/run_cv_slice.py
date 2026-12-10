@@ -13,9 +13,9 @@ Tile id
     task_id = penalty_index * K_FOLD + (fold_id - 1)        penalty_index 0..26,
                                                             fold_id 1..5
 
-`penalty_index` follows the order of `LeaveLocationOutCV.grid_points(...)`, i.e. R's
-`expand.grid(grid_lambmus, grid_lambmut, grid_lambpc)` with the first column varying
-fastest: task 0 = (1, 0.1, 1) fold 1, task 26 = (10000, 10, 10000) fold 1,
+`penalty_index` follows the order returned by `LeaveLocationOutCV.grid_points(...)`,
+i.e. the column-major expansion of the three grids with the first column (lambda_mu)
+varying fastest: task 0 = (1, 0.1, 1) fold 1, task 130 = (10000, 10, 10000) fold 1,
 task 134 = (10000, 10, 10000) fold 5.
 
 Usage
@@ -66,7 +66,7 @@ Outputs (in --out-dir)
                             misclass_rate, with rank and folds_done
     cv_results_slice.meta.json   provenance of the csv
 
-The criterion is the R one: sum(fold n_misclass) / (n_cells * T).  The held-out Bernoulli
+The criterion is sum(fold n_misclass) / (n_cells * T).  The held-out Bernoulli
 log-loss of the same fits is recorded alongside (column n_logloss; n/a in rows produced
 before the column existed) as a continuous companion criterion -- the out-of-sample
 counterpart of the deviance in AIC, which needs no parameter count.
@@ -476,7 +476,7 @@ def _init_worker(cfg):
         return mrd.init_chain(bridge, z_tr, B1_tr, basis_tr, Bt_tr, ni_tr, P_tr, Pt_tr,
                               nb_, nc_, len(ni_tr), int(ni_tr[0]))
 
-    # CV initial values follow the R-script convention hardcoded in LeaveLocationOutCV:
+    # CV initial values follow the convention hardcoded in LeaveLocationOutCV:
     # K0 = 0.5 per AR lag and hj0 = (1.0, 0.1, ...), i.e. 1.0 for the first component and 0.1
     # for the others.  At J = p = 2 this is exactly the published (2, 2) CV ((0.5, 0.5) and
     # (1.0, 0.1)); for the other grid points the same pattern is extended, because the class
@@ -558,7 +558,7 @@ def _run_task(task_id):
 def write_summary(out_dir, tiles, done, n_cells, T, folds):
     """Aggregate the completed tiles per penalty combination and write the summary csv.
 
-    misclass_rate = sum(n_misclass) / (n_cells * T), the R criterion, where n_cells*T is
+    misclass_rate = sum(n_misclass) / (n_cells * T), where n_cells*T is
     the whole design (every cell is held out exactly once) -- for a partially completed
     grid point this is therefore a lower bound; `folds_done` says how complete it is.
     """
@@ -734,7 +734,7 @@ def main():
                              .fold_indices(n_cells)]), flush=True)
     print('  EM        : max_iter=%d tol=%g' % (a.max_iter, a.tol), flush=True)
     print('  model     : J=%d FPC(s), AR order p=%d' % (mrd.J, mrd.P_AR), flush=True)
-    print('  criteria  : misclass_rate (R criterion, primary) + held-out Bernoulli log-loss '
+    print('  criteria  : misclass_rate (primary) + held-out Bernoulli log-loss '
           '(n_logloss column, continuous companion)', flush=True)
     print('  threads   : OMP/OPENBLAS/MKL/NUMEXPR/VECLIB = 1 per worker', flush=True)
     print('  out-dir   : %s' % out_dir, flush=True)

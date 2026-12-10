@@ -8,7 +8,7 @@ Contains:
 - Temporal basis functions: Fourier (sin/cos) and B-spline
 - Orthonormalisation helpers
 
-Paper reference: the basis expansions of Shen et al. (JASA) Eq(7)-(8)
+Paper: the basis expansions of Shen et al. (JASA) Eq(7)-(8)
 """
 
 import numpy as np
