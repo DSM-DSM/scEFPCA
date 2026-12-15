@@ -139,7 +139,7 @@ scEFPCA/                       <- this repository
 │   ├── results/                     # checkpoint I/O and summary statistics
 │   ├── data/                        # small inputs: triangle lattice, boundary, sea-ice mask
 │   ├── tests/                       # 8 self-contained unit tests
-│   ├── eval/                        # one script per manuscript table (Tables 1-3) and the CV build (table4)
+│   ├── eval/                        # one script per manuscript table (Tables 1-3) plus the CV summary
 │   └── visualization/               # one script per manuscript figure
 ├── results_data/
 │   ├── simulation_slim/             # 40 per-setting tables, 4,000 rows, 24 columns
@@ -169,7 +169,7 @@ the exact name the manuscript's `\includegraphics` refers to.
 | Table 1 | `python code/eval/table1_bernoulli.py` | `table1_bernoulli.{csv,tex}` | 20 rows × 6 columns |
 | Table 2 | `python code/eval/table2_poisson.py` | `table2_poisson.{csv,tex}` | 20 rows × 6 columns |
 | Table 3 | `python code/eval/table3_forecast.py` | `table3_forecast.{csv,tex}` | 12 monthly percentages, 2025-11 … 2026-10 |
-| Tables S.1 and S.2 | `python code/eval/table4_seaice_cv.py` | `tableS1_scree.tex`, `tableS2_cv_p.tex`, three summary CSVs | the two appendix tables rebuilt from the shipped CV slices and checked cell by cell against `supplementary.tex` |
+| CV summary CSVs | `python code/eval/cv_summary.py` | `cv_selected_points.csv`, `cv_selected_folds_misclass.csv`, `cv_selected_folds_logloss.csv` | rebuilt from the five shipped CV slices |
 | Figure 1 | `python code/visualization/figure1_data_vis.py` | `data_vis.jpeg` | — |
 | Figure 2 | `python code/visualization/figure2_tri_sim.py` | `tri_sim.pdf` | 288 × 288 pt, 12 text items |
 | Figure 3 | `python code/visualization/figure3_cputime_T200.py` | `CPUtime_binary.pdf`, `CPUtime_poisson.pdf` | — |
@@ -257,29 +257,27 @@ Figure 7) are drawn from these objects.
 
 `results_data/seaice/cv/` holds the selection of the number of FPCs $J$, the order
 $p$ of the AR model and the penalty parameters behind those fits. The manuscript
-reports the seven $(J,p)$ points that the tuning walks through: the $J$ axis at
-$p=4$ (that is $J=2,\dots,5$), the $p$ axis at $J=2$ (that is $p=1,\dots,4$), and
-the point $(J,p)=(2,2)$ at which the penalty itself is chosen. The raw five-fold
-cross-validation tiles of those seven points are shipped under `cv/raw/`, one
-file per point:
+uses the single fit at $J_{\max}=4$, $p_{\max}=4$ for the scree plot (and reads off
+$J=2$) and reports $(J,p)=(2,2)$ as the selected model. The five $(J,p)$ points
+behind that description are the $p$ axis at $J=2$ (that is $p=1,\dots,4$) and the
+point $(J,p)=(4,4)$. Their raw tiles are shipped under `cv/raw/`, one file per
+point:
 
 | File | Content |
 |:---:|:---|
-| `raw/cv_slice_J2_p1.csv` .. `raw/cv_slice_J5_p4.csv` | the raw tiles of the seven points: 27 penalty triples $(\lambda_s,\lambda_t,\lambda_{pc})$ x 5 folds = 135 rows each; one row is one (penalty, fold) fit, with the raw `n_misclass`, `n_cell_months`, `n_logloss`, the iteration count, the divergence flag and the tile id |
+| `raw/cv_slice_J2_p1.csv` .. `raw/cv_slice_J4_p4.csv` | the raw tiles of the five points: 27 penalty triples $(\lambda_s,\lambda_t,\lambda_{pc})$ x 5 folds = 135 rows each; one row is one (penalty, fold) fit, with the raw `n_misclass`, `n_cell_months`, `n_logloss`, the iteration count, the divergence flag and the tile id |
 
 Every fold holds out 4,042 spatial cells and therefore contributes
 $4{,}042 \times 310 = 1{,}253{,}020$ cell-months; the five folds of a complete
 penalty group partition the full $20{,}210 \times 310 = 6{,}265{,}100$
-cell-months. `code/eval/table4_seaice_cv.py` recomputes the optimum of every
-point and writes three summary tables plus the two appendix tables:
+cell-months. `code/eval/cv_summary.py` recomputes the optimum of every
+point and writes three summary tables:
 
 | File | Content |
 |:---:|:---|
 | `cv_selected_points.csv` | one row per point: the optimal penalty under each of the two criteria, with raw `n_misclass` and `n_logloss`, both rates (denominator 6,265,100), the fold standard error and the iteration statistics |
-| `cv_selected_folds_misclass.csv` | the five folds of every optimum: 35 rows with `n_train`, `n_test`, `n_cell_months`, raw `n_misclass`, the fold rate, the iteration count and the divergence flag |
-| `cv_selected_folds_logloss.csv` | the same 35 folds: held-out Bernoulli log-loss |
-| `output/tables/tableS1_scree.tex` | the Table S.1 float: the cumulative variance shares of the fits with $J=2,3,4,5$ at $p=4$ |
-| `output/tables/tableS2_cv_p.tex` | the Table S.2 float: the misclassification counts and rates at $J=2$ for $p=1,\dots,4$ |
+| `cv_selected_folds_misclass.csv` | the five folds of every optimum: 25 rows with `n_train`, `n_test`, `n_cell_months`, raw `n_misclass`, the fold rate, the iteration count and the divergence flag |
+| `cv_selected_folds_logloss.csv` | the same 25 folds: held-out Bernoulli log-loss |
 
 The selected combination is $J=2$, $p=2$ and $\lambda=(1,10,10^4)$: 314,906 of the
 6,265,100 held-out cell-months are misclassified (rate 0.05026), and the same
@@ -287,24 +285,21 @@ combination also minimises the held-out log-loss (775,357.029, rate 0.12376), so
 the two criteria agree. It is the combination behind the shipped `analyze` and
 `forecast` fits.
 
-`cv_scree_p4.csv` backs Supplementary Table S.1 and Figure S.7: the marginal
-variances $\mathrm{Var}(\alpha_j)$ of the fits with $J=2,3,4,5$ at $p=4$, each at
-the penalty selected for that $(J,p=4)$ combination, together with their shares and
-cumulative shares. The four fit files behind it are not shipped (about 50 MB each),
-so this summary is the shipped input: `code/visualization/figureS7_scree.py`
-plots its shares and `table4_seaice_cv.py` formats its cumulative shares into
-Table S.1.
+`cv_scree_p4.csv` is the input of Supplementary Figure S.7: one row, the fit with
+$J_{\max}=4$, $p_{\max}=4$ at the penalty selected for that $(J,p=4)$ combination,
+with the marginal variances $\mathrm{Var}(\alpha_j)$, their shares and the cumulative
+shares. The fit file behind it is not shipped (about 50 MB), so this summary is the
+shipped input; `code/visualization/figureS7_scree.py` plots its four shares.
 
 ```bash
-python code/eval/table4_seaice_cv.py                                # the two tables and the summary CSVs
-python code/eval/table4_seaice_cv.py --paper-tex ../paper_dist/supplementary.tex
+python code/eval/cv_summary.py
 python code/visualization/figureS7_scree.py                         # Figure S.7
 ```
 
-The first command needs no external input. It also compares its two tables with the
-manuscript whenever a `supplementary.tex` sits next to the repository (the
-paths `../paper_dist/supplementary.tex` and `../supplementary.tex` are
-tried); passing `--paper-tex` makes a mismatch fatal.
+The first command needs no external input; it also asserts that the selected model
+is $J=2$, $p=2$, $\lambda=(1,10,10^4)$ and that the scree row agrees with the
+$(4,4)$ CV optimum.
+
 
 ### `results_data/plot_cache/` — the simulation figures
 

@@ -5,7 +5,7 @@
 # penalty (lambda_s, lambda_t, lambda_pc) = (1, 10, 10000), 5-fold leave-location-out CV on the 310-month cube
 # VEM, max_iter=100, tol=0.005; analyze converged in 79 iterations, forecast in 62 (both converged=True)
 # regenerate the tables and figures from these files with code/eval/*.py and code/visualization/*.py
-# cross validation : code/run_cv_slice.py (J in 1..5 x p in 1..4, 27 penalties each, 5 folds, leave-location-out); the tables in cv/ are regenerated from the raw slices by code/eval/table4_seaice_cv.py
+# cross validation : code/run_cv_slice.py (J in 1..5 x p in 1..4, 27 penalties each, 5 folds, leave-location-out); the CV summaries in cv/ are regenerated from the five shipped raw slices by code/eval/cv_summary.py
 #
 path	bytes	md5	contents
 analyze/fit.npz	51104146	e99ce5c739281b68e06c2ab6a56547a7	analyze fit (T=310, 2001-01..2026-10): thetamu, thetanu, thetab, thetac, Theta, K, HJ, alphahat, gammahat (20,210 x 310)
@@ -14,14 +14,12 @@ forecast/fit.npz	49163666	2cc8297cd6031947d420a787098d3201	forecast fit (T=298, 
 forecast/forecast.npz	3882128	92732cda321ec5346d2b937f4dd7e74b	12-month forecast 2025-11..2026-10: alpha_fc (12 x 2), gamma_fc / prob (20,210 x 12), acc (12,), ice_recall, water_recall
 forecast/forecast_results.csv	207	9a245484c2ce03a383e8a736f73842d2	per-month ice/water identification accuracy, 2025-11..2026-10 (columns: month, accuracy); accuracy at 5 decimals
 forecast/summary.npz	328924	37c9fec56d9f5d53fe902a5e1ec4a334	forecast summary: Phihat (20,210 x 2), Theta, K, HJ, iter, ice/water/overall training-set rates
-cv/cv_scree_p4.csv	861	8eb06c50afb12c1476f5c284fe718fa2	the variance shares behind Supplementary Figure S.7 and Table S.1: the fits with J=2,3,4,5 at p=4, each at the penalty selected for that (J,p=4) combination; the four fit files are not shipped (about 50 MB each), so this summary is the shipped input
-cv/cv_selected_folds_logloss.csv	1580	1a478909a79ee04a823cd5e16711ad9f	the same 35 folds: raw held-out Bernoulli log-loss and its per-cell-month rate
-cv/cv_selected_folds_misclass.csv	2338	eb1dc5c2093b8466da7c89ac1823aad6	the five folds of every one of the seven optima: 35 rows with n_train, n_test, n_cell_months, raw n_misclass, the fold rate, the iteration count, the divergence flag and the tile id
-cv/cv_selected_points.csv	1003	d0d285c67fd67b231bf115fa16c1ec90	the optimal penalty of each of the seven narrated (J,p) points under both criteria (misclassification rate, held-out log-loss), with the raw n_misclass and n_logloss, both rates (denominator 6,265,100 cell-months), the fold standard error and the iteration statistics
+cv/cv_scree_p4.csv	429	bd38bb670a98e0075f33e87b120326b7	the variance shares behind Supplementary Figure S.7: the fit with J=4 and p=4 at the penalty selected for that (J,p=4) combination (the Jmax=4, pmax=4 fit); the fit file is not shipped (about 50 MB), so this summary is the shipped input
+cv/cv_selected_folds_logloss.csv	1160	6c77fac3dbfd5d27461b5bf3695b8edc	the same 25 folds: raw held-out Bernoulli log-loss and its per-cell-month rate
+cv/cv_selected_folds_misclass.csv	1718	08b5018edf0d726be8401fd0cb3dd0b7	the five folds of every one of the five optima: 25 rows with n_train, n_test, n_cell_months, raw n_misclass, the fold rate, the iteration count, the divergence flag and the tile id
+cv/cv_selected_points.csv	780	a875231c86bb71c922684c130166511c	the optimal penalty of each of the five narrated (J,p) points under both criteria (misclassification rate, held-out log-loss), with the raw n_misclass and n_logloss, both rates (denominator 6,265,100 cell-months), the fold standard error and the iteration statistics
 cv/raw/cv_slice_J2_p1.csv	15832	a22e7332b76756fee8d26cf44cb384df	raw CV tiles of (J,p)=(2,1): 27 penalty triples x 5 folds, as produced by code/run_cv_slice.py
 cv/raw/cv_slice_J2_p2.csv	15757	e0392396d12cf99d154886283afc5b17	raw CV tiles of (J,p)=(2,2): 27 penalty triples x 5 folds
 cv/raw/cv_slice_J2_p3.csv	15802	c77c555f978a71a11c4d9ee7f2835210	raw CV tiles of (J,p)=(2,3): 27 penalty triples x 5 folds
 cv/raw/cv_slice_J2_p4.csv	15682	ffe9eba3594f64f7ef9d5531a03ae253	raw CV tiles of (J,p)=(2,4): 27 penalty triples x 5 folds
-cv/raw/cv_slice_J3_p4.csv	15868	7af705baeac6325665a17253ead736d7	raw CV tiles of (J,p)=(3,4): 27 penalty triples x 5 folds
 cv/raw/cv_slice_J4_p4.csv	15766	d16e54784b0dfb29a2552f94daa17470	raw CV tiles of (J,p)=(4,4): 27 penalty triples x 5 folds
-cv/raw/cv_slice_J5_p4.csv	15801	5c827306b5e73b86b935c4ba5908069c	raw CV tiles of (J,p)=(5,4): 27 penalty triples x 5 folds
