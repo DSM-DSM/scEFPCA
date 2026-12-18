@@ -62,14 +62,13 @@ Design notes
 Outputs (in --out-dir)
 ----------------------
     cv_results_slice.csv    one row per finished tile, appended, flushed
-    cv_summary_slice.csv    per-penalty aggregate over the tiles present, sorted by
-                            misclass_rate, with rank and folds_done
+    cv_summary_slice.csv    per-penalty aggregate over the tiles present
+                            (misclass_rate and held-out log_loss, with rank and folds_done)
     cv_results_slice.meta.json   provenance of the csv
 
-The criterion is sum(fold n_misclass) / (n_cells * T).  The held-out Bernoulli
-log-loss of the same fits is recorded alongside (column n_logloss; n/a in rows produced
-before the column existed) as a continuous companion criterion -- the out-of-sample
-counterpart of the deviance in AIC, which needs no parameter count.
+The selection criterion is the held-out Bernoulli negative log-likelihood (log-loss),
+sum(fold n_logloss) / (n_cells * T); the misclassification rate is recorded alongside
+(column n_misclass).  At every narrated (J,p) point both criteria select the same penalty.
 
 ASCII only, UTF-8 without BOM, LF.
 """
@@ -595,7 +594,10 @@ def write_summary(out_dir, tiles, done, n_cells, T, folds):
             'complete': len(rows_p) == folds,
         }
 
-    ordered = sorted(groups.values(), key=lambda g: (g['misclass_rate'], g['penalty_index']))
+    # held-out log-loss (NLL) is the reported selection criterion; misclass_rate is recorded alongside
+    ordered = sorted(groups.values(), key=lambda g: (g['logloss_rate'] is None,
+                                                        g['logloss_rate'] if g['logloss_rate'] is not None else float('inf'),
+                                                        g['penalty_index']))
     path = os.path.join(out_dir, SUMMARY_NAME)
     tmp = path + '.tmp'
     with open(tmp, 'w', newline='', encoding='utf-8') as fh:
@@ -610,7 +612,7 @@ def write_summary(out_dir, tiles, done, n_cells, T, folds):
                         '' if g['n_logloss_total'] is None else '%.3f' % g['n_logloss_total'],
                         '' if g['logloss_rate'] is None else '%.8f' % g['logloss_rate']])
     os.replace(tmp, path)
-    # 对数损失的第二排名（只在该点全部折都有该列时给出；主排名仍按 misclass_rate）
+    # NLL 主排名（held-out log-loss）；要求全部折都有 n_logloss 列
     by_ll = [g for g in groups.values() if g['complete'] and g['logloss_rate'] is not None]
     if by_ll:
         b = min(by_ll, key=lambda g: g['logloss_rate'])
@@ -734,8 +736,8 @@ def main():
                              .fold_indices(n_cells)]), flush=True)
     print('  EM        : max_iter=%d tol=%g' % (a.max_iter, a.tol), flush=True)
     print('  model     : J=%d FPC(s), AR order p=%d' % (mrd.J, mrd.P_AR), flush=True)
-    print('  criteria  : misclass_rate (primary) + held-out Bernoulli log-loss '
-          '(n_logloss column, continuous companion)', flush=True)
+    print('  criteria  : held-out Bernoulli negative log-likelihood (log-loss, primary) '
+          '+ misclass_rate (recorded alongside)', flush=True)
     print('  threads   : OMP/OPENBLAS/MKL/NUMEXPR/VECLIB = 1 per worker', flush=True)
     print('  out-dir   : %s' % out_dir, flush=True)
     print('=' * 78, flush=True)

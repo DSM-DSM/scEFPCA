@@ -26,10 +26,11 @@ analyze : Fourier(5, period=12) + a cubic B-spline without intercept (3 columns)
   accuracy (the Table 3 convention).
 
 Cross validation (optional, off by default):
-- --cv turns on the leave-location-out K-fold CV: the spatial cells are split into K
+ - --cv turns on the leave-location-out K-fold CV: the spatial cells are split into K
   contiguous blocks of one fixed permutation, each fold fits on the remaining cells
-  with all T time points and scores the held-out cells, and the criterion is
-  sum(fold misclassification counts) / (n_cells * T).
+  with all T time points and scores the held-out cells. The reported NLL analysis
+  uses run_cv_slice.py, whose raw tables carry both n_misclass and n_logloss; the
+  manuscript criterion is the held-out Bernoulli negative log-likelihood (log-loss).
 - The penalty grid is (GRID_MUS x GRID_MUT x GRID_PC) = 27 combinations, defined in
   settings/seaice_params.py.
 - Output: cv_results.csv (one row per fold), cv_summary.csv (one row per grid point,

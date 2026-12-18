@@ -23,13 +23,13 @@ single simulation or model fit.**
 | Supplementary Figures 1–8 | `code/visualization/figureS1_*.py` … `figureS8_*.py` | 11 s |
 | **All of the above** | | **≈ 27 s** |
 
-This is deliberate. The estimates behind the manuscript are the product of a
-simulation campaign that costs roughly **15,000 CPU-hours** and produces about
+This is deliberate. The final RUC NLL rerun took roughly **3,600 CPU-hours** in
+total; the earlier full-checkpoint campaign, archived separately, produced about
 **960 GiB** of raw output (see [What you should and should not run](#what-you-should-and-should-not-run)).
 Re-running that campaign is not a reasonable request to make of a reader, a
 referee, or a reviewer's laptop. The campaign results are therefore shipped here
 in a compact form — one CSV per setting, one row per replicate, 24 scalar
-summaries per row, 4,000 rows in total, 1.15 MB — and **every number that appears
+summaries per row, 4,000 rows in total, 1.27 MB — and **every number that appears
 in the manuscript is recomputed from those CSVs by the code in this repository**.
 The same holds for the sea-ice application: the fitted objects are shipped, and
 the figures are drawn from them directly.
@@ -42,8 +42,8 @@ results themselves, and check them against the manuscript, in half a minute".
 
 ## Requirements
 
-Python 3.13.5 was used for every result reported here. Install the dependencies
-with
+The final RUC NLL rerun used Python 3.10.20. The reproducibility checks below
+were tested with the package versions listed here. Install the dependencies with
 
 ```bash
 pip install -r code/requirements.txt
@@ -94,7 +94,7 @@ and B are the ones to run.**
 | **A** | Regenerates every table and figure from the shipped estimates | `python code/eval/table1_bernoulli.py` (etc.) | **≈ 27 s total** | **Yes — this is the point of the package** |
 | **B** | End-to-end smoke test: one synthetic data set, one short fit | `python code/main_simu.py --n-time 4 --nt 200 --n-simu 1 --skip-cv --max-iter 5 --lambmus 1 --lambmut 1 --lambpc 1 --results-dir ./smoke_out` | **1.4 s** | **Yes** |
 | **C** | The real-data fits (Arctic sea ice, 20,210 spatial cells × 310 months, G02202 v6) | `python code/main_real_data.py --mode analyze` | **≈ 72 min**: about 54 s per EM iteration × 79 iterations (analyze) / 58 s × 62 (forecast) on one core, at the CV-selected penalty $\lambda = (1, 10, 10^4)$ | Only if you need a fresh fit; the fitted objects are shipped |
-| **D** | The full simulation study reported in the manuscript | `bash code/run_paper_simulations.sh` | **≈ 15,155 CPU-hours** (≈ 631 days on one core), **≈ 960 GiB** of output | **No.** Not on a laptop, not on a workstation |
+| **D** | Archived full-checkpoint simulation driver (pre-NLL criterion; final rerun used `code/run_nll_cv.py` and `code/run_nll_pool.py`) | `bash code/run_paper_simulations.sh` | **≈ 3,556 CPU-hours** (≈ 148 days on one core) for the final RUC NLL rerun; ≈ 960 GiB only for the archived pre-rerun full-checkpoint campaign | **No.** Not on a laptop, not on a workstation |
 
 Because everything in Tier A runs off shipped data, **you never need Tier D to
 check the manuscript** — and that is exactly why the results are shipped the way
@@ -106,14 +106,15 @@ The manuscript's simulation study is 40 settings — two exponential families
 (Bernoulli, Poisson) × two estimators (VEM, LEM) × two values of the number of
 time points (200, 500) × five values of the number of spatial observations per
 time point (200, 300, 400, 500, 600) — each run with 100 independent replicates,
-so 4,000 fits in total. A single replicate ranges from about 6 minutes for the
-cheapest setting to about 12.6 hours for the most expensive one:
+so 4,000 fits in total. In the final RUC NLL rerun, a replicate takes about
+1.6 minutes on average in the cheapest setting and about 2.9 hours on average in
+the most expensive setting; the single longest replicate took about 5.9 hours:
 
 | Setting | Cost of one replicate | Cost of its 100 replicates |
 |:---:|:---:|:---:|
-| Bernoulli, LEM, T=200, m=200 (cheapest) | 354 s | 9.8 h |
-| Bernoulli, VEM, T=500, m=600 (most expensive) | 45,267 s (12.6 h) | 1,257 h |
-| All 40 settings together | — | **15,155 CPU-hours** |
+| Bernoulli, LEM, T=200, m=200 (cheapest mean) | 92.8 s | 2.6 h |
+| Poisson, LEM, T=500, m=600 (most expensive mean) | 10,511.7 s (2.9 h) | 292 h |
+| All 40 settings together | — | **≈ 3,556 CPU-hours** |
 
 The campaign was run in parallel across many cores, so its wall-clock time was a
 small fraction of that; a single machine would need months.
@@ -143,6 +144,7 @@ scEFPCA/                       <- this repository
 │   └── visualization/               # one script per manuscript figure
 ├── results_data/
 │   ├── simulation_slim/             # 40 per-setting tables, 4,000 rows, 24 columns
+│   ├── simulation_timing_ruc.csv    # per-seed RUC NLL timing (CV wall + final-fit driver time)
 │   │   └── INDEX.csv                # row/byte/SHA-256 index of every table
 │   ├── seaice/                      # fitted sea-ice objects (analyze, forecast) and cv/ (J, p and penalty selection)
 │   └── plot_cache/                  # the arrays behind Supplementary Figures 1–6
@@ -213,7 +215,7 @@ all **240 published numbers** (40 rows × 3 metrics × mean and standard error),
 report the largest absolute deviation. On this repository it is
 
 ```
-cells=240  max_absdiff=4.91310898347308e-05  mismatches=0
+cells=240  max_absdiff=4.990213902733576e-05  mismatches=0
 ```
 
 i.e. agreement at the level of the manuscript's own rounding. The third reads the
@@ -239,10 +241,17 @@ compressed NPZ (a 200 × 1976 grid would be unwieldy as text).
 
 One CSV per setting, 100 rows per CSV, one row per replicate, 24 columns:
 convergence flags, the estimation error measures, the eigenvalues and the fitted
-smoothing parameters, the three MIAE metrics, the CPU time, and the tuning log.
+smoothing parameters, the three MIAE metrics, the final-fit driver time, and the
+NLL-selected tuning log.
 `INDEX.csv` records the row count, byte size and SHA-256 of every table, so
 corruption or truncation is detectable in one pass.
 
+The CPU-time data behind Figures 3 and 4 are shipped separately in
+`results_data/simulation_timing_ruc.csv` (4,000 rows): `cv_wall_s` is the CV-only
+wall time, `final_driver_time_s` is the final-fit driver time and `total_time_s`
+adds them for VEM (70 CV fits + 1 final fit) or equals the final-fit time for LEM.
+`code/visualization/_common.py:cpu_series` averages `total_time_s` over non-diverged
+seeds and divides VEM by 71, reproducing the values of the main-text CPU-time figures.
 The summary statistics in Tables 1 and 2 are computed from these rows by
 `code/slim_io.py` and `code/eval/`: for each setting and each metric, the mean and
 the standard error `sd(ddof=1)/sqrt(n)` over all replicates whose metric is not
@@ -275,7 +284,7 @@ point and writes three summary tables:
 
 | File | Content |
 |:---:|:---|
-| `cv_selected_points.csv` | one row per point: the optimal penalty under each of the two criteria, with raw `n_misclass` and `n_logloss`, both rates (denominator 6,265,100), the fold standard error and the iteration statistics |
+| `cv_selected_points.csv` | one row per point: the optimum under the reported NLL (log-loss) criterion and the coinciding misclassification optimum, with raw `n_misclass` and `n_logloss`, both rates (denominator 6,265,100), the fold standard error and the iteration statistics |
 | `cv_selected_folds_misclass.csv` | the five folds of every optimum: 25 rows with `n_train`, `n_test`, `n_cell_months`, raw `n_misclass`, the fold rate, the iteration count and the divergence flag |
 | `cv_selected_folds_logloss.csv` | the same 25 folds: held-out Bernoulli log-loss |
 
@@ -326,7 +335,7 @@ fifteen per-figure data files. The verifier reports
 
 ```
 [PASS] 40 per-setting tables, 4000 rows, every SHA-256 matches
-[PASS] Tables 1-2: 240 numbers match the manuscript (tolerance 1e-4)  max_absdiff=4.913109e-05
+[PASS] Tables 1-2: 240 numbers match the manuscript (tolerance 1e-4)  max_absdiff=4.990214e-05
 [PASS] one synthetic data set runs end to end (1.3 s)  1 checkpoint(s), 1 summary file(s)
 ```
 
@@ -381,4 +390,3 @@ derived data in this repository, not the upstream product.
 Following the geoscience convention, the monthly concentration fields are
 dichotomized at the 15 % level (concentration ≥ 15 % is ice, < 15 % is water) to
 obtain the binary ice/water indicator analysed in the manuscript.
-

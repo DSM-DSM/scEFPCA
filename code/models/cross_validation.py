@@ -9,11 +9,11 @@ Three-stage grid search:
 3. fix lambmus and lambmut at their optima and search lambpc
 
 Evaluation metric:
-- Bernoulli: misclassification rate
-- Poisson: RMSE (root mean squared error)
 - criterion="nll": held-out negative log-likelihood for both families
-  (Bernoulli log-loss; Poisson negative log-likelihood); with fix_stage3=True
-  the third-stage optimum is taken from the searched lambda_pc grid.
+  (Bernoulli log-loss; Poisson negative log-likelihood), with fix_stage3=True
+  taking the third-stage optimum from the searched lambda_pc grid. This is the
+  criterion used by the reported NLL simulation analysis (run_nll_cv.py).
+- criterion="legacy" (default for backward compatibility): Bernoulli misclassification rate and Poisson RMSE (root mean squared error).
 
 This module also holds LeaveLocationOutCV, the K-fold leave-location-out cross
 validation of the real-data sea-ice analysis (the 27-point penalty grid).
@@ -75,7 +75,7 @@ class CrossValidator:
 
     def _compute_error(self, z_true: np.ndarray, z_pred: np.ndarray,
                        prob_pred: np.ndarray = None) -> float:
-        """Compute the prediction error
+        """Compute the legacy prediction error (criterion='legacy' only)
 
         Bernoulli: misclassification rate
         Poisson: RMSE = sqrt(mean((z_pred - z_true)^2))
@@ -264,7 +264,7 @@ class CrossValidator:
             errors.append(error)
             fold_sizes.append(len(z_k))
 
-        # Aggregate (Bernoulli: sum(misclassified)/total; Poisson uses the sample-size weighted RMSE)
+        # Aggregation below is for legacy errors; NLL is handled in the nll branch above.
         fold_sizes = np.asarray(fold_sizes, dtype=float)
         errors = np.asarray(errors, dtype=float)
         if self.criterion == "nll":
@@ -272,7 +272,7 @@ class CrossValidator:
                 return float("inf")
             return float(np.sum(errors * fold_sizes) / np.sum(fold_sizes))
         if self.family == "bernoulli":
-            # errors[k] is the misclassification rate of fold k; times the fold size it gives the number of misclassified cases
+            # legacy Bernoulli: errors[k] is the misclassification rate of fold k
             return float(np.sum(errors * fold_sizes) / np.sum(fold_sizes))
         else:
             return float(np.sqrt(np.sum(errors ** 2 * fold_sizes) / np.sum(fold_sizes)))
@@ -375,9 +375,10 @@ class LeaveLocationOutCV:
     - Ice/water is decided with the 0.5 threshold on p = 1/(1+exp(-gamma)), applied
       strictly: a cell-month counts as ice only when the fitted probability exceeds
       0.5.
-    - The fold score is the NUMBER of misclassified cell-months; the criterion of a
-      penalty combination is sum_k n_misclass(k) / (n_cells * T), the misclassification
-      rate over all cell-months of the design.
+    - run_fold records both the number of misclassified cell-months and the held-out
+      Bernoulli log-loss. The manuscript reports NLL (sum_k n_logloss(k)/(n_cells*T))
+      as the selection criterion; at every narrated (J,p) point the argmin of this
+      log-loss and of the misclassification rate coincide.
     - HJ0 = diag(1, 0.1), gamma0 = log(19)*(2z-1), K0 = (0.5, 0.5), sigma20 = 1.0.
 
     Initialisation: Theta0 comes from the caller through init_fn. In the real-data

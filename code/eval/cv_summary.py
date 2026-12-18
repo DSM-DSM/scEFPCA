@@ -32,11 +32,11 @@ Outputs
 Conventions
     Every spatial cell is held out exactly once, so a complete penalty group sums to
     20,210 x 310 = 6,265,100 cell-months and one fold contributes 4,042 x 310 =
-    1,253,020.  misclass_rate = sum(n_misclass) / 6,265,100 and logloss_rate =
-    sum(n_logloss) / 6,265,100, i.e. half the Bernoulli deviance per cell-month.  The
-    penalty of a point is the argmin of the misclassification rate; the log-loss is
-    reported as a companion criterion, and the two select the same triple at every
-    one of the five points.  The penalty behind cv_scree_p4.csv is the (J, p = 4)
+    1,253,020.  logloss_rate = sum(n_logloss) / 6,265,100 is the held-out Bernoulli
+    negative log-likelihood (log-loss) used as the selection criterion in the
+    manuscript; misclass_rate = sum(n_misclass) / 6,265,100 is recorded alongside.
+    The two criteria select the same triple at every one of the five shipped points.
+    The penalty behind cv_scree_p4.csv is the (J, p = 4)
     optimum, which is asserted against the values carried by that file.
 
 Usage

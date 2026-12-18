@@ -209,31 +209,40 @@ CPUTIME_NTS = [200, 300, 400, 500, 600]
 def cpu_series(fam, T):
     """Aggregate CPU time with the convention of Figures 3 and 4.
 
-    Convention (must not be changed):
-      - for each (family, method, T, nt) take scalars['time'] over the 100 seeds;
-      - skip the seeds with a non-empty error -- the slim table already stores that
-        criterion as the `diverged` column (1 = error non-empty), so only rows with
-        diverged==0 are kept;
-      - seeds whose time is NaN or infinite are excluded as well (via np.isfinite);
-      - take the arithmetic mean; for method=='VEM' divide by 71.0 (the "single
-        tuning-grid point" convention of the main text).
+    Data source: results_data/simulation_timing_ruc.csv from the RUC NLL rerun.
+    For every seed, cv_wall_s is the CV-only wall time and final_driver_time_s is
+    the final-fit driver time; total_time_s is cv_wall_s + final_driver_time_s for
+    VEM (70 CV fits + 1 final fit) and final_driver_time_s for LEM (final fit only).
 
-    Returns {method: [[nt, mean_time], ...]}, dropping the nt values without a valid entry.
+    Non-diverged seeds (diverged == 0) with a finite total time are averaged.
+    For VEM the mean is divided by 71.0 to report time per tuning-grid point; for
+    LEM the mean final-fit time is used directly. Returns {method: [[nt, mean], ...]}.
     """
-    from slim_io import load_setting
+    import csv as _csv
+
+    path = RESULT_DATA / 'simulation_timing_ruc.csv'
+    with open(path, newline='', encoding='utf-8') as fh:
+        rows = list(_csv.DictReader(fh))
     series = {}
     for meth in ['LEM', 'VEM']:
         xs, ys = [], []
         for nt in CPUTIME_NTS:
-            df = load_setting(fam, meth, T, nt)
-            div = np.asarray(df['diverged'], dtype=float)      # 1 = this seed diverged
-            tt = np.asarray(df['time'], dtype=float)           # NaN = no valid fit time
-            times = tt[(div == 0) & np.isfinite(tt)]
-            if times.size == 0:
+            times = []
+            for r in rows:
+                if (r['family'] == fam and r['method'] == meth
+                        and int(r['T']) == T and int(r['nt']) == nt
+                        and str(r['diverged']) == '0'):
+                    try:
+                        v = float(r['total_time_s'])
+                    except (TypeError, ValueError):
+                        continue
+                    if np.isfinite(v):
+                        times.append(v)
+            if not times:
                 continue
             mean_t = float(np.mean(times))
             if meth == 'VEM':
-                mean_t /= 71.0        # main-text convention: fit per grid point
+                mean_t /= 71.0
             xs.append(int(nt)); ys.append(mean_t)
         series[meth] = [xs, ys]
     return series

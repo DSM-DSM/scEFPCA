@@ -13,10 +13,10 @@ Usage
 
 Data file: ``figure3_cputime_T200_data.csv`` with the header
 ``family,method,nt,mean_time_seconds`` -- one row per plotted point (2 families x
-2 methods x 5 sample sizes = 20 rows).  The values are the arithmetic mean over the
-non-diverged seeds of the released slim tables, with the VEM series divided by 71 (the
-"single tuning-grid point" convention of the main text), i.e. exactly the numbers the
-two panels plot.
+2 methods x 5 sample sizes = 20 rows).  The values come from the final RUC NLL
+rerun (``results_data/simulation_timing_ruc.csv``): for VEM, CV-only wall time
+plus final-fit driver time, divided by 71 (70 CV fits + 1 final fit); for LEM,
+final-fit driver time.  Non-diverged seeds only.
 """
 import argparse
 
