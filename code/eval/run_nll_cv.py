@@ -27,9 +27,11 @@ from pathlib import Path
 
 import numpy as np
 
-CODE_DIR = Path(__file__).resolve().parent
-if str(CODE_DIR) not in sys.path:
-    sys.path.insert(0, str(CODE_DIR))
+EVAL_DIR = Path(__file__).resolve().parent
+CODE_DIR = EVAL_DIR.parent
+for _d in (str(CODE_DIR), str(EVAL_DIR)):
+    if _d not in sys.path:
+        sys.path.insert(0, _d)
 
 from estimation.model_config import ModelConfig
 from estimation.em_runner import generate_simulation_data
@@ -67,7 +69,7 @@ def code_fingerprint() -> dict:
         "estimation/model_config.py",
         "models/data_generation.py",
         "models/basis_construction.py",
-        "run_nll_cv.py",
+        "eval/run_nll_cv.py",
     ]
     out = {}
     for rel in names:

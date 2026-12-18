@@ -24,9 +24,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-CODE_DIR = Path(__file__).resolve().parent
-if str(CODE_DIR) not in sys.path:
-    sys.path.insert(0, str(CODE_DIR))
+EVAL_DIR = Path(__file__).resolve().parent
+CODE_DIR = EVAL_DIR.parent
+for _d in (str(CODE_DIR), str(EVAL_DIR)):
+    if _d not in sys.path:
+        sys.path.insert(0, _d)
 
 
 def utc_now() -> str:

@@ -20,12 +20,12 @@ task 134 = (10000, 10, 10000) fold 5.
 
 Usage
 -----
-    python run_cv_slice.py --list
-    python run_cv_slice.py --tasks 0-14 --workers 16 --out-dir DIR
-    python run_cv_slice.py --tasks 0,5,7 --workers 4 --out-dir DIR
-    python run_cv_slice.py --tasks 0 --max-iter 2 --out-dir DIR   # smoke
-    python run_cv_slice.py --summarize --out-dir DIR              # summary only
-    python run_cv_slice.py --tasks 0-134 --workers 16 --J 3 --p 1 --out-dir DIR
+    python code/eval/run_cv_slice.py --list
+    python code/eval/run_cv_slice.py --tasks 0-14 --workers 16 --out-dir DIR
+    python code/eval/run_cv_slice.py --tasks 0,5,7 --workers 4 --out-dir DIR
+    python code/eval/run_cv_slice.py --tasks 0 --max-iter 2 --out-dir DIR   # smoke
+    python code/eval/run_cv_slice.py --summarize --out-dir DIR              # summary only
+    python code/eval/run_cv_slice.py --tasks 0-134 --workers 16 --J 3 --p 1 --out-dir DIR
                                                             # one point of the (J, p) grid:
                                                             # J and p are recorded in the csv
                                                             # (last two columns) and in the
@@ -100,9 +100,11 @@ import time
 import traceback
 from datetime import datetime, timezone
 
-CODE_DIR = os.path.dirname(os.path.abspath(__file__))
-if CODE_DIR not in sys.path:
-    sys.path.insert(0, CODE_DIR)
+EVAL_DIR = os.path.dirname(os.path.abspath(__file__))
+CODE_DIR = os.path.dirname(EVAL_DIR)
+for _d in (CODE_DIR, EVAL_DIR):
+    if _d not in sys.path:
+        sys.path.insert(0, _d)
 
 import numpy as np                                        # noqa: E402  (after the pin)
 

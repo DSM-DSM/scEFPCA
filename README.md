@@ -94,7 +94,7 @@ and B are the ones to run.**
 | **A** | Regenerates every table and figure from the shipped estimates | `python code/eval/table1_bernoulli.py` (etc.) | **≈ 27 s total** | **Yes — this is the point of the package** |
 | **B** | End-to-end smoke test: one synthetic data set, one short fit | `python code/main_simu.py --n-time 4 --nt 200 --n-simu 1 --skip-cv --max-iter 5 --lambmus 1 --lambmut 1 --lambpc 1 --results-dir ./smoke_out` | **1.4 s** | **Yes** |
 | **C** | The real-data fits (Arctic sea ice, 20,210 spatial cells × 310 months, G02202 v6) | `python code/main_real_data.py --mode analyze` | **≈ 72 min**: about 54 s per EM iteration × 79 iterations (analyze) / 58 s × 62 (forecast) on one core, at the CV-selected penalty $\lambda = (1, 10, 10^4)$ | Only if you need a fresh fit; the fitted objects are shipped |
-| **D** | Archived full-checkpoint simulation driver (pre-NLL criterion; final rerun used `code/run_nll_cv.py` and `code/run_nll_pool.py`) | `bash code/run_paper_simulations.sh` | **≈ 3,556 CPU-hours** (≈ 148 days on one core) for the final RUC NLL rerun; ≈ 960 GiB only for the archived pre-rerun full-checkpoint campaign | **No.** Not on a laptop, not on a workstation |
+| **D** | Archived full-checkpoint simulation driver (pre-NLL criterion; final rerun used `code/eval/run_nll_cv.py` and `code/eval/run_nll_pool.py`) | `bash code/run_paper_simulations.sh` | **≈ 3,556 CPU-hours** (≈ 148 days on one core) for the final RUC NLL rerun; ≈ 960 GiB only for the archived pre-rerun full-checkpoint campaign | **No.** Not on a laptop, not on a workstation |
 
 Because everything in Tier A runs off shipped data, **you never need Tier D to
 check the manuscript** — and that is exactly why the results are shipped the way

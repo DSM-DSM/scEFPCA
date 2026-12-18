@@ -12,7 +12,7 @@ Evaluation metric:
 - criterion="nll": held-out negative log-likelihood for both families
   (Bernoulli log-loss; Poisson negative log-likelihood), with fix_stage3=True
   taking the third-stage optimum from the searched lambda_pc grid. This is the
-  criterion used by the reported NLL simulation analysis (run_nll_cv.py).
+  criterion used by the reported NLL simulation analysis (eval/run_nll_cv.py).
 - criterion="legacy" (default for backward compatibility): Bernoulli misclassification rate and Poisson RMSE (root mean squared error).
 
 This module also holds LeaveLocationOutCV, the K-fold leave-location-out cross
