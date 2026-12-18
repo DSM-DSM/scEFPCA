@@ -11,6 +11,9 @@ Three-stage grid search:
 Evaluation metric:
 - Bernoulli: misclassification rate
 - Poisson: RMSE (root mean squared error)
+- criterion="nll": held-out negative log-likelihood for both families
+  (Bernoulli log-loss; Poisson negative log-likelihood); with fix_stage3=True
+  the third-stage optimum is taken from the searched lambda_pc grid.
 
 This module also holds LeaveLocationOutCV, the K-fold leave-location-out cross
 validation of the real-data sea-ice analysis (the 27-point penalty grid).
@@ -31,9 +34,33 @@ class CrossValidator:
         family: "bernoulli" or "poisson"
     """
 
-    def __init__(self, K_fold: int = 5, family: str = "bernoulli"):
+    def __init__(self, K_fold: int = 5, family: str = "bernoulli",
+                 criterion: str = "legacy", fix_stage3: bool = False):
         self.K_fold = K_fold
         self.family = family
+        self.criterion = criterion
+        self.fix_stage3 = bool(fix_stage3)
+        if criterion not in ("legacy", "nll"):
+            raise ValueError("criterion must be 'legacy' or 'nll'")
+        if family not in ("bernoulli", "poisson"):
+            raise ValueError("family must be 'bernoulli' or 'poisson'")
+
+    def _compute_nll(self, z_true: np.ndarray, gamma: np.ndarray) -> float:
+        """Mean held-out negative log-likelihood on the natural-parameter scale."""
+        z_true = np.asarray(z_true, dtype=float)
+        gamma = np.asarray(gamma, dtype=float)
+        if not np.all(np.isfinite(gamma)):
+            return float("inf")
+        if self.family == "bernoulli":
+            # -log p(z|gamma) = log(1+exp(gamma)) - z*gamma
+            vals = np.logaddexp(0.0, gamma) - z_true * gamma
+        else:
+            # -log p(z|gamma) = exp(gamma) - z*gamma + log(z!)
+            from scipy.special import gammaln
+            with np.errstate(over="ignore", invalid="ignore"):
+                vals = np.exp(gamma) - z_true * gamma + gammaln(z_true + 1.0)
+        val = float(np.mean(vals))
+        return val if np.isfinite(val) else float("inf")
 
     def _init_gamma(self, z: np.ndarray) -> np.ndarray:
         """Initialise the gamma values
@@ -220,19 +247,30 @@ class CrossValidator:
             # Divergence check (a diverged fit maps to the worst possible error):
             # a diverged penalty combination immediately gets a large error so that it is never selected
             if params.get('diverged', False):
+                if self.criterion == "nll":
+                    return float("inf")
                 return 1.0 if self.family == "bernoulli" else 1e6
 
             # Predict the held-out set
-            _, pred = self._predict_heldout(basis_k, basismatrix, ni_k_arr, params)
+            gamma_k, pred = self._predict_heldout(basis_k, basismatrix, ni_k_arr, params)
 
             # Compute the error
-            error = self._compute_error(z_k, pred, pred)
+            if self.criterion == "nll":
+                error = self._compute_nll(z_k, gamma_k)
+                if not np.isfinite(error):
+                    return float("inf")
+            else:
+                error = self._compute_error(z_k, pred, pred)
             errors.append(error)
             fold_sizes.append(len(z_k))
 
         # Aggregate (Bernoulli: sum(misclassified)/total; Poisson uses the sample-size weighted RMSE)
         fold_sizes = np.asarray(fold_sizes, dtype=float)
         errors = np.asarray(errors, dtype=float)
+        if self.criterion == "nll":
+            if not np.all(np.isfinite(errors)):
+                return float("inf")
+            return float(np.sum(errors * fold_sizes) / np.sum(fold_sizes))
         if self.family == "bernoulli":
             # errors[k] is the misclassification rate of fold k; times the fold size it gives the number of misclassified cases
             return float(np.sum(errors * fold_sizes) / np.sum(fold_sizes))
@@ -307,8 +345,13 @@ class CrossValidator:
                 best_pc = pc
         # Take the value from grid_mut with the semantics of that quirk (guard: clamp to the last entry when grid_pc is longer than grid_mut)
         best_idx = int(np.argmin(stage3_errors))
-        best_pc = float(grid_mut[min(best_idx, len(grid_mut) - 1)])
+        if self.fix_stage3:
+            best_pc = float(grid_pc[best_idx])
+        else:
+            best_pc = float(grid_mut[min(best_idx, len(grid_mut) - 1)])
         cv_log['stage3'] = {'grid': list(grid_pc), 'errors': stage3_errors, 'best': best_pc}
+        cv_log['criterion'] = self.criterion
+        cv_log['fix_stage3'] = bool(self.fix_stage3)
 
         best_penalty = np.array([best_mus, best_mut, best_pc])
         return best_penalty, cv_log
