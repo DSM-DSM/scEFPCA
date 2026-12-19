@@ -315,6 +315,12 @@ $(4,4)$ CV optimum.
 The two arrays files behind Supplementary Figures 1–6, holding the estimated and
 true mean, principal components, natural-parameter surface and probability
 surface for the Bernoulli and Poisson cases at T = 200, m = 600, replicate 1.
+The cache was rebuilt on 2026-12-19 from the RUC single-thread NLL-selected VEM
+fits for seed 1: Bernoulli $\lambda=(1000,100,1000)$ and Poisson
+$\lambda=(100,10,100)$. The resulting scalar metrics match the corresponding RUC final-result JSON
+scalars exactly; the true arrays
+are unchanged and only the estimated surfaces change. The figure scripts read
+this cache and do not refit.
 
 ### What is *not* shipped
 
